@@ -135,6 +135,14 @@ Palette #79 Board Game Box (navy, tomato orange, cheese yellow), bottom-row layo
 - **In game:** player panel with items held, landed-on panel, dice, ROLL / LAUNCH! / CHICKEN OUT buttons, card reveal, shop, ride HUD (progress bar striped by owner, current section and who built it, score with combo multiplier, crumbs/tricks/near misses, whiskers, pump stamina, jump charge, spin readout, trick popups, warnings, speedometer), pause, results (cheese, rides, finished, best run, tolls earned). The player panel shows how many sections each mouse owns.
 - Fonts are generated at real pixel size, so text stays sharp from 720p to 4K.
 
+## Models
+
+`assets/models/` holds models made in Blender through MCP for Blender, exported as glTF binary (.glb). The game doesn't load them yet; everything on screen is still built in code by `Art.java`.
+
+| File | What it is | Size and axes |
+|---|---|---|
+| `cheese_surfboard.glb` | Cheese-wedge surfboard: Swiss holes in the deck and bitten out of the edges, raised rind band on the tail, nose rocker, fin underneath. Two materials: `Cheese`, `CheeseRind` | About 5,400 triangles. 1.6 long, 0.9 wide at the tail. Y up, nose toward -Z |
+
 ## Running it
 
 - **Windows:** double-click `Play Trap Happy.bat`. It builds the jar the first time (about a minute), then starts the game.
