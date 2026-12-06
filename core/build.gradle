@@ -1,0 +1,11 @@
+apply plugin: "java-library"
+dependencies {
+    api "com.badlogicgames.gdx:gdx:$gdxVersion"
+    api "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+    api "com.badlogicgames.gdx-controllers:gdx-controllers-core:$gdxControllersVersion"
+}
+tasks.register('sim', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.saedarm.traphappy.Sim'
+    args = [project.findProperty('runs') ?: '300']
+}

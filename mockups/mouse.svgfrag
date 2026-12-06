@@ -1,0 +1,9 @@
+    <path d="M60 30 q90 10 120 -40" fill="none" stroke="FUR2" stroke-width="10" stroke-linecap="round"/>
+    <ellipse cx="0" cy="30" rx="70" ry="52" fill="FUR" stroke="#0A2440" stroke-width="8"/>
+    <circle cx="-60" cy="-30" r="46" fill="FUR" stroke="#0A2440" stroke-width="8"/>
+    <circle cx="-30" cy="-72" r="30" fill="#F2A9B5" stroke="#0A2440" stroke-width="8"/>
+    <circle cx="-95" cy="-62" r="24" fill="#F2A9B5" stroke="#0A2440" stroke-width="8"/>
+    <path d="M-100 -60 a42 42 0 0 1 80 -10 z" fill="HAT" stroke="#0A2440" stroke-width="7"/>
+    <circle cx="-78" cy="-30" r="12" fill="#fff" stroke="#0A2440" stroke-width="5"/><circle cx="-82" cy="-30" r="5" fill="#0A2440"/>
+    <circle cx="-106" cy="-14" r="9" fill="#F2A9B5" stroke="#0A2440" stroke-width="5"/>
+    <path d="M-90 2 q14 14 28 0" fill="none" stroke="#0A2440" stroke-width="5"/>

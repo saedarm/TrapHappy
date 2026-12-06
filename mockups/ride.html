@@ -1,0 +1,48 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css"></head><body>
+<!-- first-person ride: stand-in for the 3D view -->
+<div class="abs" style="inset:0;background:linear-gradient(180deg,#2a6fb8 0%,#5aa0dd 46%,#C98B4F 46%,#8E5A2C 100%)"></div>
+<svg class="abs" style="left:0;top:0" width="1920" height="1080">
+  <g transform="rotate(-8 960 540)">
+  <!-- far furniture -->
+  <rect x="180" y="250" width="300" height="250" fill="#0A2440" opacity=".25"/><rect x="1500" y="200" width="200" height="300" fill="#0A2440" opacity=".25"/>
+  <!-- track converging, 3 lanes -->
+  <polygon points="300,1180 1620,1180 1010,500 910,500" fill="#E4572E" stroke="#0A2440" stroke-width="8"/>
+  <line x1="740" y1="1180" x2="943" y2="500" stroke="#FFFFFF" stroke-width="6" stroke-dasharray="40 40" opacity=".6"/>
+  <line x1="1180" y1="1180" x2="977" y2="500" stroke="#FFFFFF" stroke-width="6" stroke-dasharray="40 40" opacity=".6"/>
+  <g stroke="#0A2440" stroke-width="10"><line x1="300" y1="1180" x2="910" y2="500"/><line x1="1620" y1="1180" x2="1010" y2="500"/></g>
+  <!-- swinging boot coming at head height -->
+  <g transform="translate(1000 560) rotate(-25)"><line x1="0" y1="-400" x2="0" y2="0" stroke="#0A2440" stroke-width="14"/><path d="M-60 -10 h120 v100 h100 q44 0 44 44 v30 h-264Z" fill="#7AC7FF" stroke="#0A2440" stroke-width="10"/></g>
+  <!-- marble in right lane -->
+  <circle cx="1080" cy="640" r="34" fill="#4FD17A" stroke="#0A2440" stroke-width="7"/>
+  </g>
+  <!-- speed lines -->
+  <g stroke="#FFFFFF" stroke-width="4" opacity=".35"><line x1="60" y1="200" x2="300" y2="330"/><line x1="40" y1="700" x2="320" y2="660"/><line x1="1860" y1="240" x2="1620" y2="350"/><line x1="1880" y1="760" x2="1600" y2="700"/><line x1="200" y1="1000" x2="420" y2="860"/><line x1="1700" y1="1020" x2="1500" y2="870"/></g>
+  <!-- your nose + paws (first-person viewmodel) -->
+  <ellipse cx="960" cy="1150" rx="150" ry="120" fill="#C8874C" stroke="#0A2440" stroke-width="8"/>
+  <circle cx="960" cy="1050" r="28" fill="#F2A9B5" stroke="#0A2440" stroke-width="7"/>
+  <g stroke="#0A2440" stroke-width="4"><line x1="930" y1="1060" x2="760" y2="1020"/><line x1="930" y1="1070" x2="770" y2="1080"/><line x1="990" y1="1060" x2="1160" y2="1020"/><line x1="990" y1="1070" x2="1150" y2="1080"/></g>
+  <ellipse cx="640" cy="1060" rx="70" ry="50" fill="#F2A9B5" stroke="#0A2440" stroke-width="7"/>
+  <ellipse cx="1280" cy="1060" rx="70" ry="50" fill="#F2A9B5" stroke="#0A2440" stroke-width="7"/>
+</svg>
+<!-- warning -->
+<div class="abs h" style="left:0;width:1920px;top:230px;text-align:center;font-size:84px;color:var(--accent);text-shadow:0 6px 0 var(--ink)">DUCK!</div>
+<div class="abs muted" style="left:0;width:1920px;top:330px;text-align:center;font-size:28px;color:#fff;text-shadow:0 3px 0 var(--ink)">swinging boot in 0.6 s</div>
+<!-- top left: ride progress -->
+<div class="abs panel" style="left:64px;top:56px;width:560px;padding:18px 24px">
+  <div style="display:flex;justify-content:space-between;font-size:22px;color:var(--muted)"><span>PIECE 4 / 7 · LOOP</span><span>CAGE</span></div>
+  <div style="height:16px;border-radius:8px;background:rgba(0,0,0,.3);margin-top:10px;position:relative">
+    <div style="width:52%;height:100%;border-radius:8px;background:var(--accent)"></div>
+    <div style="position:absolute;left:52%;top:-10px;width:36px;height:36px;margin-left:-18px;border-radius:50%;background:#C8874C;border:4px solid var(--ink)"></div></div>
+</div>
+<!-- top right: whiskers (hits left) -->
+<div class="abs panel" style="right:64px;top:56px;padding:18px 24px;display:flex;gap:16px;align-items:center">
+  <span style="font-size:22px;color:var(--muted)">WHISKERS</span>
+  <span class="h" style="font-size:40px;color:var(--text)">≋ ≋ <span style="opacity:.25">≋</span></span>
+</div>
+<!-- bottom right: speedometer -->
+<div class="abs" style="right:80px;bottom:110px;width:250px;height:250px;border-radius:50%;background:rgba(10,36,64,.7);border:6px solid var(--ink);display:grid;place-items:center;text-align:center">
+  <div><div class="h" style="font-size:86px;line-height:1">47</div><div style="font-size:22px;color:var(--muted)">SQUEAKS/S</div></div>
+  <svg class="abs" style="left:-6px;top:-6px" width="250" height="250"><circle cx="125" cy="125" r="110" fill="none" stroke="var(--accent)" stroke-width="14" stroke-dasharray="480 700" transform="rotate(130 125 125)" stroke-linecap="round"/></svg>
+</div>
+<div class="prompts" style="left:96px;right:auto"><span><span class="k kL">A/D</span>Lane</span><span><span class="k kL">SPACE</span>Jump</span><span><span class="k kL">S</span>Duck</span></div>
+</body></html>
