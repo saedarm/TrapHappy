@@ -137,7 +137,7 @@ Palette #79 Board Game Box (navy, tomato orange, cheese yellow), bottom-row layo
 
 ## Models
 
-`assets/models/` holds models made in Blender through MCP for Blender, exported as glTF binary (.glb). The game doesn't load them yet; everything on screen is still built in code by `Art.java`.
+`assets/models/` holds models made in Blender through MCP for Blender, exported as glTF binary (.glb). `Glb.java` reads them: a small reader for static meshes (positions, normals, indices, one colour per material, no textures or animation) that builds a plain libGDX Model, so they're lit by the same shader as everything else. `Art.java` loads each one, turns it to the game's axes, and falls back to its code-built version if the file is missing or broken. Everything not listed here is still built in code.
 
 | File | What it is | Size and axes |
 |---|---|---|
@@ -172,7 +172,8 @@ mockups/   menu and HUD mockups (HTML + PNG)
 | `Ui.java` | Immediate-mode widgets (buttons, rows, sliders, toggles, tabs, tiles) with focus navigation for mouse and keyboard |
 | `Theme.java` | Palette #79, type scale, corner radius, margins |
 | `Replay.java` | Records each rendered ride frame and plays back the splat |
-| `Art.java` | Every model built in code: kitchen, board, course mesh, surfboard, hazards, mice and their cosmetics |
+| `Art.java` | Every model built in code (kitchen, board, course mesh, hazards, mice and their cosmetics), plus loading the Blender models in `assets/models/` |
+| `Glb.java` | Reads a .glb file into a libGDX Model |
 | `Sfx.java` | Sound effects, wind loop that follows speed, crossfading music |
 | `Save.java` | Settings, your mouse's look, best results |
 | `Input.java`, `Event.java` | Shared input struct and rule events |
@@ -230,7 +231,7 @@ A mouse that never steers or jumps almost always wipes out; a good one finishes 
 
 ## Not in this version
 
-- Real 3D models and skeletal animation (next: Blender)
+- Blender models for everything except the surfboard, and skeletal animation
 - Online multiplayer and local hot-seat for several humans
 - Rebindable controls
 - Gamepad support (removed on purpose: mouse and keyboard only)

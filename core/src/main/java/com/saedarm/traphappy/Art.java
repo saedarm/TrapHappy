@@ -109,6 +109,19 @@ public final class Art implements Disposable {
         for (float[] h : hs) { p.setVertexTransform(m.setToTranslation(h[0], 0.082f, h[1])); p.cylinder(h[2] * 2, 0.02f, h[2] * 2, 12); }
         p.setVertexTransform(null);
         surfboard = own(mb.end());
+        // Blender-made board (assets/models/cheese_surfboard.glb) replaces it when present.
+        // The file is Y up with the nose toward -Z and the deck bottom at y=0; turn the nose to +x and centre the deck.
+        try {
+            com.badlogic.gdx.files.FileHandle f = com.badlogic.gdx.Gdx.files.internal("models/cheese_surfboard.glb");
+            if (f.exists()) {
+                Matrix4 fix = new Matrix4().scale(1.4f, 1.4f, 1.4f).rotate(Vector3.Y, -90).translate(0, -0.055f, 0);
+                Model glb = Glb.load(f, fix, (name, c) -> name.equals("Cheese") ? mat(CHEESE_Y)
+                        : name.equals("CheeseRind") ? mat(Color.valueOf("C9731C")) : mat(c), ATTR);
+                surfboard = own(glb);
+            }
+        } catch (Exception e) {
+            com.badlogic.gdx.Gdx.app.error("Art", "cheese_surfboard.glb failed to load, using the built-in board", e);
+        }
         // cereal O standing upright: ring of beads
         mb.begin();
         p = mb.part("o", GL20.GL_TRIANGLES, ATTR, mat(Color.valueOf("E5A850")));
