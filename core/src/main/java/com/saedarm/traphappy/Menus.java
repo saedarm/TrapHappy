@@ -146,7 +146,7 @@ final class Menus {
         float px = 96, pw = 1100, rh = 80, top = H - 270;
         int rows = settingsTab == 0 ? 4 : settingsTab == 1 ? 2 : settingsTab == 2 ? 5 : settingsTab == 3 ? 9 : 4;
         float ph = 48 + rows * (rh + 6) - 6;
-        if (settingsTab == 3) ph = 48 + 9 * 56;
+        if (settingsTab == 3) ph = 40 + 12 * 40;
         u.panel(px, top - ph, pw, ph);
         float x = px + 24, w = pw - 48, y = top - 24 - rh;
         switch (settingsTab) {
@@ -177,21 +177,22 @@ final class Menus {
                 break;
             }
             case 3: {
-                String[][] keys = {{"Roll / confirm / launch / kick", "Enter or Space", "A"}, {"Chicken out / leave shop", "X or Backspace", "X or B"},
-                        {"Change lane", "A / D or arrows", "D-pad or left stick"}, {"Jump", "Space, W or Up", "A or up"},
-                        {"Duck / tuck", "S, Down, Ctrl or Shift", "Down or RB"}, {"Switch ride camera", "C", "Y"},
-                        {"Bot rides: watch / fast / skip", "F", "-"}, {"Save splat photo (replay)", "Y or P", "Y"}, {"Pause", "Esc", "Start"}};
+                String[][] keys = {{"Roll / launch / kick / buy", "Enter, Space or click"}, {"Chicken out / leave shop", "X or Backspace"},
+                        {"Carve left / right", "Move the mouse, or A / D"}, {"Pump for speed", "W (uses stamina)"},
+                        {"Tuck / duck", "S, Shift or Ctrl"}, {"Jump", "Hold Space to charge, release to jump"},
+                        {"Spin in the air", "Mouse or A / D while airborne"}, {"Grab trick", "Hold left click (let go before landing)"},
+                        {"Switch ride camera", "C"}, {"Bot rides: watch / fast / skip", "F"}, {"Save splat photo", "Y or P"}, {"Pause", "Esc"}};
                 u.text(u.small, "ACTION", x + 28, top - 30, Theme.ACCENT, -1);
-                u.text(u.small, "KEYBOARD", x + 520, top - 30, Theme.ACCENT, -1);
-                u.text(u.small, "GAMEPAD", x + 830, top - 30, Theme.ACCENT, -1);
+                u.text(u.small, "MOUSE + KEYBOARD", x + 470, top - 30, Theme.ACCENT, -1);
                 for (int i = 0; i < keys.length; i++) {
-                    float ry = top - 76 - i * 52;
-                    u.text(u.body, keys[i][0], x + 28, ry, Theme.TEXT, -1);
-                    u.text(u.body, keys[i][1], x + 520, ry, Theme.MUTED, -1);
-                    u.text(u.body, keys[i][2], x + 830, ry, Theme.MUTED, -1);
+                    float ry = top - 72 - i * 40;
+                    u.text(u.small, keys[i][0], x + 28, ry, Theme.TEXT, -1);
+                    u.text(u.small, keys[i][1], x + 470, ry, Theme.MUTED, -1);
                 }
-                u.defaultFocus("duckmode");
-                s.duckToggle = u.stepper("duckmode", "Duck button", s.duckToggle ? 1 : 0, new String[]{"Hold", "Toggle"}, x, top - ph - 110, w, rh) == 1;
+                u.defaultFocus("sens");
+                s.mouseSens = u.slider("sens", "Mouse sensitivity", s.mouseSens, x, top - ph - 100, w, rh);
+                helpFor("sens", "MOUSE SENSITIVITY", "How hard a mouse movement carves. Raise it if you run out of desk.");
+                s.duckToggle = u.stepper("duckmode", "Duck button", s.duckToggle ? 1 : 0, new String[]{"Hold", "Toggle"}, x, top - ph - 186, w, rh) == 1;
                 helpFor("duckmode", "DUCK BUTTON", "Hold to stay ducked, or press once to duck and again to stand.");
                 break;
             }
@@ -242,12 +243,13 @@ final class Menus {
         String[][] pages = {
                 {"Roll and hop around the 40-space loop. First mouse to " + Game.WIN_CHEESE + " cheese wins.",
                         "Cheese spaces pay 1. Build spaces add a piece to the contraption in the middle of the board and pay 1. Passing the Mouse Hole pays 2.",
-                        "Launch Pads: ride the contraption or chicken out for -1 cheese. Survive and you get 2 cheese plus 1 for every 2 pieces built, and the cage drops on every other mouse standing in a Cage Zone: each loses 2 cheese to you.",
-                        "Land on another mouse and you bump it 2 spaces back and take 1 cheese. Slides push you forward, trapdoors drop you back."},
-                {"A giant boot kicks you off the launch tower. Press when the power meter is in the green for a fast start.",
-                        "Three lanes. A/D change lane, Space jumps, S ducks. Ducking also tucks you in: less air drag, more speed.",
-                        "Jump marbles and gaps, duck the swinging boot, dodge gears into the open lane, stay in the middle for the bathtub, and hold tuck through the loop or you fall off.",
-                        "You have 3 whiskers. Each hit costs one and slows you. Lose them all, fall into a gap or off the loop, and you splat: lose 2 cheese and go home."},
+                        "Launch Pads: surf the course or chicken out for -1 cheese. Finish and the cage drops on every other mouse standing in a Cage Zone: each loses 2 cheese to you.",
+                        "Build spaces add a section to the course and it's yours, in your colour. Every time a rival crashes on your piece they pay you 1 cheese, and 2 more if it wipes them out.",
+                        "Land on another mouse and you bump it 2 spaces back and take 1 cheese."},
+                {"A giant boot kicks you off the launch tower on your cheese-slice surfboard. Kick in the green for a fast start. The course plunges off the table and spirals round the kitchen floor.",
+                        "Move the mouse to carve. W pumps for speed (watch the stamina bar). S tucks you low: faster, and it gets you under the swinging boots. Hold Space to charge a jump, let go to launch.",
+                        "Score points for crumbs, ramps, grinding rails, spins (mouse in the air), grabs (hold click, let go before you land) and near misses. Chain them for a x2 or x3 multiplier. Crash and the multiplier resets.",
+                        "Finish = 2 cheese + 1 per " + Game.POINTS_PER_CHEESE + " points. 3 whiskers: each hit costs one. Lose them all or fall off a gap, the loop or an unrailed edge and you wipe out: half pay, lose 2 cheese, go home."},
                 {"Mousetrap Card spaces draw from a 12-card deck: steal from the leader, roll again, swap places, free gear, a free build, the cat waking up on the cage zones, and a few banana peels.",
                         "Cheese Shop spaces sell one item per visit, kept until your next ride:",
                         "Crash Helmet (2): +1 whisker.   Axle Grease (2): 20% faster kick.   Parachute (3): fall off the track and float down, keeping your cheese and your space.   Cheese Magnet (4): your next survived ride pays double.",
@@ -316,6 +318,9 @@ final class Menus {
             u.text(u.body, p.name, px + 64, ry + 14, i == g.turn ? Theme.TEXT : Theme.MUTED, -1);
             float ix = px + 64 + u.width(u.body, p.name) + 18;
             for (int it = 0; it < Game.ITEMS; it++) if (p.items[it]) { u.circle(ix + 13, ry + 1, 13, ITEM_COL[it]); u.textC(u.small, ITEM_LETTER[it], ix + 13, ry + 1, Theme.INK); ix += 32; }
+            int owned = 0;
+            for (int q = 0; q < g.pieceCount; q++) if (g.pieceOwner[q] == p.id) owned++;
+            if (owned > 0) { u.rect(px + pw - 150, ry - 15, 54, 32, 10, Art.PLAYER[i % 4]); u.textC(u.small, owned + "pc", px + pw - 123, ry + 1, Theme.INK); }
             u.wedge(px + pw - 74, ry, 10, Theme.ACCENT);
             u.text(u.body, "" + p.cheese, px + pw - 30, ry + 14, Theme.TEXT, 1);
         }
@@ -347,8 +352,13 @@ final class Menus {
             u.defaultFocus("launch");
             if (u.button("chicken", "CHICKEN OUT", W - 96 - 340 - 28 - 270, 140, 270, 92, Ui.NORMAL, u.button)) g.inputs[0].presses |= Input.DECLINE;
             if (u.button("launch", "LAUNCH!", W - 96 - 340, 140, 340, 120, Ui.HERO, u.hero)) g.inputs[0].presses |= Input.CONFIRM;
-            u.text(u.small, "Ride pays " + g.rideReward() * (cur.items[Game.MAGNET] ? 2 : 1) + " · splat costs " + Game.SPLAT_LOSS + " and sends you home · chicken costs " + Game.CHICKEN_LOSS,
-                    W - 96, 300, Theme.TEXT, 1);
+            int rivals = 0;
+            for (int q = 0; q < g.pieceCount; q++) if (g.pieceOwner[q] != cur.id) rivals++;
+            String info = "Finish: " + Game.FINISH_BONUS + " + 1 cheese per " + Game.POINTS_PER_CHEESE + " points" + (cur.items[Game.MAGNET] ? " (x2)" : "") + "  ·  wipeout: half pay, -" + Game.SPLAT_LOSS + ", home  ·  chicken: -" + Game.CHICKEN_LOSS;
+            float iw = u.width(u.small, info) + 40;
+            u.rect(W - 96 - iw, 276, iw, 80, 12, Theme.a(Theme.INK, 0.8f));
+            u.text(u.small, info, W - 116, 342, Theme.TEXT, 1);
+            u.text(u.small, rivals + " of " + g.pieceCount + " pieces belong to rivals: every crash on one pays its owner", W - 116, 304, Theme.ACCENT, 1);
             u.prompts(W - 96, 64, "A", "Launch", "X", "Chicken out", "START", "Pause");
         } else if (g.phase == Game.CARD_SHOW) {
             card(g, W, H, me);
@@ -434,29 +444,45 @@ final class Menus {
             if (!cur.bot) u.prompts(W / 2 + 160, 70, "A", "Kick  ·  green = perfect");
             return;
         }
-        // progress
+        // progress + who built this section
         Track tr = g.track;
-        Track.Seg sg = tr.segAt(r.s);
-        int segIdx = tr.segs.indexOf(sg);
-        float pw = 600, ph = 96, px = 64, py = H - 56 - ph;
+        int segIdx = tr.segIndex(r.s);
+        Track.Seg sg = tr.segs.get(segIdx);
+        float pw = 620, ph = 104, px = 64, py = H - 56 - ph;
         u.panel(px, py, pw, ph);
-        u.text(u.small, "PIECE " + (segIdx + 1) + " / " + tr.segs.size() + "  ·  " + Track.NAMES[sg.type].toUpperCase(), px + 24, py + ph - 18, Theme.MUTED, -1);
+        String owner = sg.owner >= 0 ? g.players.get(sg.owner).name + "'s " : "";
+        u.text(u.small, (segIdx + 1) + " / " + tr.segs.size() + "  ·  " + (owner + Track.NAMES[sg.type]).toUpperCase(), px + 24, py + ph - 18, sg.owner >= 0 ? Art.PLAYER[sg.owner % 4] : Theme.MUTED, -1);
         u.text(u.small, "CAGE", px + pw - 24, py + ph - 18, Theme.MUTED, 1);
         float prog = MathUtils.clamp(r.s / tr.length, 0, 1);
-        u.rect(px + 24, py + 22, pw - 48, 16, 8, Theme.a(Color.BLACK, 0.3f));
-        u.rect(px + 24, py + 22, Math.max(16, (pw - 48) * prog), 16, 8, Theme.ACCENT);
-        u.circle(px + 24 + (pw - 48) * prog, py + 30, 19, Theme.INK);
-        u.circle(px + 24 + (pw - 48) * prog, py + 30, 14, Art.FUR[t.looks[g.turn].fur]);
-        // whiskers
-        float ww = 300, wx = W - 64 - ww, wy = H - 56 - 86;
-        u.panel(wx, wy, ww, 86);
-        u.text(u.small, "WHISKERS", wx + 24, wy + 54, Theme.MUTED, -1);
+        u.rect(px + 24, py + 24, pw - 48, 16, 8, Theme.a(Color.BLACK, 0.3f));
+        for (Track.Seg q : tr.segs) if (q.owner >= 0) u.rect(px + 24 + (pw - 48) * q.s0 / tr.length, py + 24, (pw - 48) * (q.s1 - q.s0) / tr.length, 16, 4, Theme.a(Art.PLAYER[q.owner % 4], 0.55f));
+        u.rect(px + 24, py + 24, Math.max(16, (pw - 48) * prog), 16, 8, Theme.ACCENT);
+        u.circle(px + 24 + (pw - 48) * prog, py + 32, 19, Theme.INK);
+        u.circle(px + 24 + (pw - 48) * prog, py + 32, 14, Art.FUR[t.looks[g.turn].fur]);
+        // score + combo
+        u.textC(u.huge, "" + r.points, W / 2, H - 100, Theme.TEXT);
+        if (r.mult() > 1) {
+            float bx = W / 2 + u.width(u.huge, "" + r.points) / 2 + 20;
+            u.rect(bx, H - 128, 84, 56, 14, Theme.PRIMARY);
+            u.textC(u.h2, "x" + r.mult(), bx + 42, H - 100, Theme.TEXT);
+        }
+        String stats = r.crumbs + (r.crumbs == 1 ? " crumb" : " crumbs") + "  ·  " + r.tricks + (r.tricks == 1 ? " trick" : " tricks") + "  ·  " + r.nearMisses + (r.nearMisses == 1 ? " near miss" : " near misses");
+        float sw = u.width(u.small, stats) + 40;
+        u.rect(W / 2 - sw / 2, H - 196, sw, 44, 22, Theme.a(Theme.INK, 0.7f));
+        u.text(u.small, stats, W / 2, H - 166, Theme.TEXT, 0);
+        // whiskers + stamina
+        float ww = 320, wx = W - 64 - ww, wy = H - 56 - 120;
+        u.panel(wx, wy, ww, 120);
+        u.text(u.small, "WHISKERS", wx + 24, wy + 96, Theme.MUTED, -1);
         for (int i = 0; i < r.maxHits; i++) {
             boolean alive = i < r.maxHits - r.hits;
-            float cx = wx + ww - 40 - i * 44, cy = wy + 43;
+            float cx = wx + ww - 40 - i * 44, cy = wy + 84;
             Color c = alive ? (i >= Game.WHISKERS ? Theme.SECONDARY : Theme.TEXT) : Theme.a(Theme.MUTED, 0.25f);
             for (int k = -1; k <= 1; k++) u.line(cx - 16, cy + k * 9 - k * 3, cx + 16, cy + k * 9 + k * 3, 4, c);
         }
+        u.text(u.small, "PUMP", wx + 24, wy + 42, Theme.MUTED, -1);
+        u.rect(wx + 100, wy + 22, ww - 124, 16, 8, Theme.a(Color.BLACK, 0.3f));
+        u.rect(wx + 100, wy + 22, Math.max(16, (ww - 124) * r.stamina), 16, 8, r.pumping ? Theme.ACCENT : Theme.SUCCESS);
         // speedometer
         float cx = W - 210, cy = 230;
         u.circle(cx, cy, 136, Theme.INK);
@@ -469,24 +495,27 @@ final class Menus {
         }
         u.textC(u.huge, "" + Math.round(r.v * 2), cx, cy + 14, Theme.TEXT);
         u.text(u.small, "SQUEAKS/S", cx, cy - 52, Theme.MUTED, 0);
-        if (r.ducking) u.text(u.small, "TUCKED", cx, cy - 84, Theme.SECONDARY, 0);
-        // warning
+        if (r.crouch) u.text(u.small, "TUCKED", cx, cy - 84, Theme.SECONDARY, 0);
+        // jump charge
+        if (r.charge > 0.02f && !r.airborne()) {
+            u.rect(W / 2 - 120, H * 0.3f, 240, 18, 9, Theme.a(Color.BLACK, 0.4f));
+            u.rect(W / 2 - 120, H * 0.3f, 240 * r.charge, 18, 9, Theme.ACCENT);
+            u.text(u.small, "JUMP CHARGE", W / 2, H * 0.3f + 48, Theme.TEXT, 0);
+        }
+        // air spin readout
+        if (r.airborne() && Math.abs(r.spin) > 60) u.textC(u.h1, Math.round(Math.abs(r.spin) / 10f) * 10 + "°", W / 2, H * 0.36f, Theme.SECONDARY);
+        // warnings
         if (t.warnT > 0 && t.warnKind >= 0 && g.phase == Game.RIDING) {
             float pop = 1 + 0.25f * Math.max(0, (t.warnT - 0.9f) * 5);
-            u.textScaled(u.huge, Track.KIND_WORD[t.warnKind], W / 2, H * 0.78f, Theme.ACCENT, 0, pop, 0);
-            if (t.warnKind == Track.BLOCK || t.warnKind == Track.LOW) {
-                for (int l = 0; l < 3; l++) {
-                    boolean blocked = (t.warnLanes & (1 << l)) != 0;
-                    float lx = W / 2 - 90 + l * 90, ly = H * 0.78f - 150;
-                    u.rect(lx - 34, ly - 22, 68, 44, 10, blocked ? Theme.DANGER : Theme.SUCCESS);
-                    u.textC(u.button, blocked ? "X" : "GO", lx, ly, Theme.INK);
-                }
-            }
+            u.textScaled(u.huge, Track.WARN[t.warnKind], W / 2, H * 0.68f, Theme.ACCENT, 0, pop, 0);
         }
-        if (!cur.bot && g.turn == 0) {
-            if (u.padActive) u.promptsLeft(64, 64, "LB", "Lane", "A", "Jump", "RB", "Duck / tuck", "Y", "Camera");
-            else u.promptsLeft(64, 64, "LANE", "Lane", "JUMP", "Jump", "DUCK", "Duck / tuck", "CAM", "Camera");
-        } else u.promptsLeft(64, 64, "F", cur.name + " is riding  ·  watch / fast / skip");
+        // popups (tricks, near misses, crumbs)
+        for (TrapHappy.Popup p : t.popups) {
+            float a = Math.min(1, (p.life - p.t) * 3);
+            u.textScaled(p.big ? u.h1 : u.h2, p.text, W / 2 + p.x, H * 0.42f + p.t * 90, Theme.a(p.color, a), 0, p.big ? 1 + Math.max(0, 0.3f - p.t) : 1, 0);
+        }
+        if (!cur.bot && g.turn == 0) u.promptsLeft(64, 64, "MOUSE", "Carve", "W", "Pump", "S", "Tuck/duck", "SPACE", "Hold+release jump", "CLICK", "Grab", "C", "Camera");
+        else u.promptsLeft(64, 64, "F", cur.name + " is riding  ·  watch / fast / skip");
     }
 
     private void banners(float W, float H) {
@@ -542,7 +571,7 @@ final class Menus {
         u.panel(px, py, pw, ph);
         u.text(u.h1, w.bot ? w.name.toUpperCase() + " WINS" : "YOU WIN!", px + 48, py + ph - 40, Theme.ACCENT, -1);
         u.text(u.body, "after " + g.round + (g.round == 1 ? " round" : " rounds") + " and a " + g.pieceCount + "-piece contraption", px + 52, py + ph - 124, Theme.MUTED, -1);
-        String[] head = {"MOUSE", "CHEESE", "RIDES", "SURVIVED", "SPLATS", "BUMPS"};
+        String[] head = {"MOUSE", "CHEESE", "RIDES", "SURVIVED", "BEST RUN", "TOLLS"};
         float[] cols = {px + 52, px + 430, px + 590, px + 730, px + 890, px + 1010};
         for (int i = 0; i < head.length; i++) u.text(u.small, head[i], cols[i], py + ph - 180, Theme.SECONDARY, i == 0 ? -1 : 0);
         java.util.List<Game.Player> order = new java.util.ArrayList<>(g.players);
@@ -552,7 +581,7 @@ final class Menus {
             float ry = py + ph - 234 - i * 58;
             u.circle(cols[0] + 10, ry - 12, 10, Art.PLAYER[p.id % 4]);
             u.text(u.body, (i + 1) + ".  " + p.name, cols[0] + 32, ry, p == w ? Theme.ACCENT : Theme.TEXT, -1);
-            String[] vals = {"" + p.cheese, "" + p.rides, "" + p.survived, "" + p.splats, "" + p.bumps};
+            String[] vals = {"" + p.cheese, "" + p.rides, "" + p.survived, "" + p.bestScore, "" + p.tollsEarned};
             for (int k = 0; k < vals.length; k++) u.text(u.body, vals[k], cols[k + 1], ry, Theme.TEXT, 0);
         }
         u.defaultFocus("again");

@@ -49,6 +49,8 @@ public final class Art implements Disposable {
     public Model sphereWhite, sphereBlack, spherePink, whisker, earInner, gold, cupPurple, ringNavy;
     public Model[] furBody = new Model[FUR.length], furHead = new Model[FUR.length], hats = new Model[HATS.length], eyewear = new Model[EYEWEAR.length];
     public Model propBlade, playerRing[] = new Model[4], particle[];
+    public Model surfboard, cerealO, pepper, trapBase, trapBar, ball, ramp, rail, pad, crumb;
+    public Model[] flag = new Model[4];
     public Model track;
     private Model trackOld;
 
@@ -83,12 +85,111 @@ public final class Art implements Disposable {
         buildHats();
         buildEyewear();
         for (int i = 0; i < 4; i++) playerRing[i] = own(mb.createCylinder(1, 0.12f, 1, 24, mat(PLAYER[i]), ATTR));
+        buildSurfProps();
         Color[] pc = {CHEESE_Y, ORANGE, SKY, GREEN, WHITE, RED, PURPLE, Color.valueOf("8CB7E0")};
         particle = new Model[pc.length];
         for (int i = 0; i < pc.length; i++) particle[i] = own(mb.createBox(1, 1, 1, mat(pc[i]), ATTR));
     }
 
     Model own(Model m) { owned.add(m); return m; }
+
+    /** Surfboard, course props and hazards for the surf ride. Local +x is along the track, +z to the right. */
+    private void buildSurfProps() {
+        Matrix4 m = new Matrix4();
+        // cheese-slice surfboard: flat triangular slab, point forward, holes on top
+        mb.begin();
+        MeshPartBuilder p = mb.part("slice", GL20.GL_TRIANGLES, ATTR, mat(CHEESE_Y));
+        p.setVertexTransform(m.setToRotation(Vector3.Y, 90).scale(1, 1, 1));
+        p.cylinder(1.5f, 0.16f, 2.6f, 3);
+        p = mb.part("rind", GL20.GL_TRIANGLES, ATTR, mat(Color.valueOf("E0A21E")));
+        p.setVertexTransform(m.setToTranslation(-0.66f, 0, 0));
+        p.box(0.12f, 0.2f, 1.25f);
+        p = mb.part("holes", GL20.GL_TRIANGLES, ATTR, mat(Color.valueOf("D9A62E")));
+        float[][] hs = {{-0.2f, 0.25f, 0.22f}, {0.25f, -0.15f, 0.16f}, {-0.35f, -0.3f, 0.14f}, {0.55f, 0.05f, 0.1f}};
+        for (float[] h : hs) { p.setVertexTransform(m.setToTranslation(h[0], 0.082f, h[1])); p.cylinder(h[2] * 2, 0.02f, h[2] * 2, 12); }
+        p.setVertexTransform(null);
+        surfboard = own(mb.end());
+        // cereal O standing upright: ring of beads
+        mb.begin();
+        p = mb.part("o", GL20.GL_TRIANGLES, ATTR, mat(Color.valueOf("E5A850")));
+        for (int i = 0; i < 14; i++) {
+            float a = i * MathUtils.PI2 / 14;
+            p.setVertexTransform(m.setToTranslation(0, 0.5f + MathUtils.sin(a) * 0.38f, MathUtils.cos(a) * 0.38f));
+            p.sphere(0.32f, 0.32f, 0.32f, 8, 6);
+        }
+        p.setVertexTransform(null);
+        cerealO = own(mb.end());
+        // pepper shaker
+        mb.begin();
+        p = mb.part("body", GL20.GL_TRIANGLES, ATTR, glossy(WHITE));
+        p.setVertexTransform(m.setToTranslation(0, 1.1f, 0)); p.cylinder(1.3f, 2.2f, 1.3f, 18);
+        p = mb.part("cap", GL20.GL_TRIANGLES, ATTR, glossy(STEEL));
+        p.setVertexTransform(m.setToTranslation(0, 2.35f, 0)); p.sphere(1.3f, 0.6f, 1.3f, 14, 8, 0, 360, 0, 90);
+        p.setVertexTransform(null);
+        pepper = own(mb.end());
+        // mousetrap: base + snapping bar (bar pivots at the base's middle on local z)
+        mb.begin();
+        p = mb.part("wood", GL20.GL_TRIANGLES, ATTR, mat(Color.valueOf("C89B63")));
+        p.box(0, 0.06f, 0, 1.3f, 0.12f, 1.7f);
+        p = mb.part("bait", GL20.GL_TRIANGLES, ATTR, mat(STEEL));
+        p.box(0.25f, 0.14f, 0, 0.25f, 0.05f, 0.35f);
+        trapBase = own(mb.end());
+        mb.begin();
+        p = mb.part("bar", GL20.GL_TRIANGLES, ATTR, glossy(STEEL));
+        p.box(0.6f, 0.03f, -0.75f, 1.2f, 0.06f, 0.06f);
+        p.box(0.6f, 0.03f, 0.75f, 1.2f, 0.06f, 0.06f);
+        p.box(1.2f, 0.03f, 0, 0.06f, 0.06f, 1.56f);
+        trapBar = own(mb.end());
+        // bowling ball with finger holes
+        mb.begin();
+        p = mb.part("ball", GL20.GL_TRIANGLES, ATTR, glossy(Color.valueOf("2B2F6B")));
+        p.sphere(2.4f, 2.4f, 2.4f, 24, 18);
+        p = mb.part("holes", GL20.GL_TRIANGLES, ATTR, mat(BLACK));
+        p.setVertexTransform(m.setToTranslation(0.95f, 0.55f, 0.2f)); p.sphere(0.32f, 0.32f, 0.32f, 8, 6);
+        p.setVertexTransform(m.setToTranslation(0.95f, 0.55f, -0.25f)); p.sphere(0.32f, 0.32f, 0.32f, 8, 6);
+        p.setVertexTransform(m.setToTranslation(1.05f, 0.05f, 0)); p.sphere(0.36f, 0.36f, 0.36f, 8, 6);
+        p.setVertexTransform(null);
+        ball = own(mb.end());
+        // ramp wedge: rises along +x from 0 to 0.9, 1.4 long, unit width (scale z to taste)
+        mb.begin();
+        p = mb.part("ramp", GL20.GL_TRIANGLES, ATTR, twoSided(ORANGE));
+        VertexInfo a = new VertexInfo(), b = new VertexInfo(), c = new VertexInfo(), d = new VertexInfo();
+        a.setPos(-1.4f, 0, -0.5f).setNor(-0.5f, 0.85f, 0); b.setPos(-1.4f, 0, 0.5f).setNor(-0.5f, 0.85f, 0);
+        c.setPos(0, 0.9f, 0.5f).setNor(-0.5f, 0.85f, 0); d.setPos(0, 0.9f, -0.5f).setNor(-0.5f, 0.85f, 0);
+        p.rect(a, b, c, d);
+        a.setPos(0, 0, -0.5f).setNor(1, 0, 0); b.setPos(0, 0.9f, -0.5f).setNor(1, 0, 0); c.setPos(0, 0.9f, 0.5f).setNor(1, 0, 0); d.setPos(0, 0, 0.5f).setNor(1, 0, 0);
+        p.rect(a, b, c, d);
+        p = mb.part("stripe", GL20.GL_TRIANGLES, ATTR, mat(WHITE));
+        p.setVertexTransform(m.setToTranslation(-0.05f, 0.9f, 0)); p.box(0.1f, 0.04f, 1.0f);
+        p.setVertexTransform(null);
+        ramp = own(mb.end());
+        // grind rail: unit length along x at height 0.5 with posts
+        mb.begin();
+        p = mb.part("rail", GL20.GL_TRIANGLES, ATTR, glossy(STEEL));
+        p.setVertexTransform(m.setToTranslation(0, 0.5f, 0).rotate(Vector3.Z, 90)); p.cylinder(0.16f, 1f, 0.16f, 10);
+        p.setVertexTransform(null);
+        rail = own(mb.end());
+        // boost pad: flat orange plate with yellow chevrons
+        mb.begin();
+        p = mb.part("pad", GL20.GL_TRIANGLES, ATTR, mat(ORANGE));
+        p.box(0, 0.04f, 0, 1.6f, 0.08f, 1f);
+        p = mb.part("chev", GL20.GL_TRIANGLES, ATTR, mat(CHEESE_Y));
+        for (int k = 0; k < 3; k++) {
+            p.setVertexTransform(m.setToTranslation(-0.5f + k * 0.45f, 0.09f, 0.2f).rotate(Vector3.Y, 35)); p.box(0.12f, 0.02f, 0.5f);
+            p.setVertexTransform(m.setToTranslation(-0.5f + k * 0.45f, 0.09f, -0.2f).rotate(Vector3.Y, -35)); p.box(0.12f, 0.02f, 0.5f);
+        }
+        p.setVertexTransform(null);
+        pad = own(mb.end());
+        crumb = own(mb.createBox(0.42f, 0.32f, 0.42f, mat(CHEESE_Y), ATTR));
+        for (int i = 0; i < 4; i++) {
+            mb.begin();
+            p = mb.part("pole", GL20.GL_TRIANGLES, ATTR, mat(NAVY));
+            p.box(0, 3, 0, 0.25f, 6, 0.25f);
+            p = mb.part("cloth", GL20.GL_TRIANGLES, ATTR, twoSided(PLAYER[i]));
+            p.box(0.9f, 5.3f, 0, 1.8f, 1.2f, 0.06f);
+            flag[i] = own(mb.end());
+        }
+    }
 
     static Material mat(Color c) {
         return new Material(ColorAttribute.createDiffuse(c), ColorAttribute.createSpecular(0.18f, 0.18f, 0.18f, 1f), FloatAttribute.createShininess(12f));
@@ -129,28 +230,30 @@ public final class Art implements Disposable {
         p = mb.part("floor", GL20.GL_TRIANGLES, ATTR, mat(TILE));
         p.box(0, -40.5f, 0, 600, 1, 600);
         p = mb.part("walls", GL20.GL_TRIANGLES, ATTR, mat(WALL));
-        p.box(0, 40, -150, 600, 160, 2);
-        p.box(-170, 40, 0, 2, 160, 600);
-        p.box(170, 40, 0, 2, 160, 600);
-        p.box(0, 40, 170, 600, 160, 2);
+        p.box(0, 40, -240, 600, 160, 2);
+        p.box(-240, 40, 0, 2, 160, 600);
+        p.box(240, 40, 0, 2, 160, 600);
+        p.box(0, 40, 240, 600, 160, 2);
+        p = mb.part("baseboard", GL20.GL_TRIANGLES, ATTR, mat(WOOD_D));
+        p.box(0, -37, -238.5f, 480, 6, 1); p.box(-238.5f, -37, 0, 1, 6, 480); p.box(238.5f, -37, 0, 1, 6, 480); p.box(0, -37, 238.5f, 480, 6, 1);
         p = mb.part("window", GL20.GL_TRIANGLES, ATTR, new Material(ColorAttribute.createDiffuse(Color.valueOf("BFE6FF")), ColorAttribute.createEmissive(0.55f, 0.7f, 0.8f, 1f)));
-        p.box(-20, 48, -148.5f, 90, 50, 1);
+        p.box(-20, 48, -238.5f, 90, 50, 1);
         p = mb.part("frame", GL20.GL_TRIANGLES, ATTR, mat(WHITE));
-        p.box(-20, 48, -148f, 92, 3, 1.5f); p.box(-20, 73, -148f, 94, 3, 1.5f); p.box(-20, 23, -148f, 94, 3, 1.5f);
-        p.box(-66, 48, -148f, 3, 52, 1.5f); p.box(26, 48, -148f, 3, 52, 1.5f);
+        p.box(-20, 48, -238f, 92, 3, 1.5f); p.box(-20, 73, -238f, 94, 3, 1.5f); p.box(-20, 23, -238f, 94, 3, 1.5f);
+        p.box(-66, 48, -238f, 3, 52, 1.5f); p.box(26, 48, -238f, 3, 52, 1.5f);
         p = mb.part("table", GL20.GL_TRIANGLES, ATTR, mat(WOOD));
         p.box(0, -1.5f, 0, 110, 3, 90);
         p = mb.part("legs", GL20.GL_TRIANGLES, ATTR, mat(WOOD_D));
         for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) p.box(sx * 50, -21.5f, sz * 40, 5, 38, 5);
         // counters + fridge for scale
         p = mb.part("counter", GL20.GL_TRIANGLES, ATTR, mat(Color.valueOf("5D7FA6")));
-        p.box(90, -12, -120, 120, 56, 50);
-        p.box(-120, -12, -120, 80, 56, 50);
+        p.box(90, -12, -215, 120, 56, 46);
+        p.box(-130, -12, -215, 80, 56, 46);
         p = mb.part("countertop", GL20.GL_TRIANGLES, ATTR, mat(CREAM));
-        p.box(90, 17, -118, 124, 3, 56);
-        p.box(-120, 17, -118, 84, 3, 56);
+        p.box(90, 17, -213, 124, 3, 52);
+        p.box(-130, 17, -213, 84, 3, 52);
         p = mb.part("fridge", GL20.GL_TRIANGLES, ATTR, glossy(Color.valueOf("E8EEF2")));
-        p.box(150, 30, -110, 34, 140, 40);
+        p.box(195, 30, -205, 34, 140, 40);
         // giant props on the table: a mug, a cereal box, a fork
         p = mb.part("mug", GL20.GL_TRIANGLES, ATTR, glossy(RED));
         m.setToTranslation(44, 7, -30); p.setVertexTransform(m); p.cylinder(13, 14, 13, 24);
@@ -467,68 +570,84 @@ public final class Art implements Disposable {
 
     // ------------------------------------------------------------------ track mesh
 
-    /** Rebuild the contraption mesh from the current track. Each part is built in its own pass:
-     *  parts with the same vertex format share one MeshBuilder (and its vertex transform). */
+    static final Color[] BASE_COL = {CHEESE_Y, SKY, CREAM};
+
+    /** Rebuild the course mesh. Each part is built in its own pass (parts with the same vertex
+     *  format share one MeshBuilder and its vertex transform). */
     public void buildTrack(Track tr) {
         if (track != null) { trackOld = track; owned.removeValue(trackOld, true); trackOld.dispose(); }
         mb.begin();
         VertexInfo a = new VertexInfo(), b = new VertexInfo(), c = new VertexInfo(), d = new VertexInfo();
-        float hw = Track.LANE_W * 1.6f;
         Matrix4 m = new Matrix4();
         Vector3 T = new Vector3(), U = new Vector3(), R = new Vector3(), P = new Vector3();
-        int pieceNo = 0;
+        int baseNo = 0;
         for (Track.Seg sg : tr.segs) {
-            Color col = sg.type == Track.LAUNCH || sg.type == Track.CAGE ? CHEESE_Y : sg.type == Track.LIFT ? STEEL : PIECE_COL[pieceNo++ % PIECE_COL.length];
+            Color col = sg.owner >= 0 ? PLAYER[sg.owner % 4] : sg.built ? STEEL : BASE_COL[baseNo++ % BASE_COL.length];
+            Color stripe = sg.owner >= 0 ? new Color(col).lerp(Color.WHITE, 0.35f) : new Color(col).lerp(NAVY, 0.15f);
             int i0 = tr.at(sg.s0), i1 = Math.min(tr.at(sg.s1), tr.n - 1);
             MeshPartBuilder bed = mb.part("bed" + sg.s0, GL20.GL_TRIANGLES, ATTR, twoSided(col));
             bed.setVertexTransform(null);
-            for (int i = i0; i < i1; i++) if (tr.solid[i] && tr.solid[i + 1]) quadStrip(bed, tr, i, -hw, hw, 0, 0, a, b, c, d);
-            MeshPartBuilder curb = mb.part("curb" + sg.s0, GL20.GL_TRIANGLES, ATTR, twoSided(NAVY));
-            curb.setVertexTransform(null);
-            for (int i = i0; i < i1; i++) {
-                if (!tr.solid[i] || !tr.solid[i + 1]) continue;
-                quadStrip(curb, tr, i, -hw - 0.18f, -hw, 0.45f, 0.45f, a, b, c, d);
-                quadStrip(curb, tr, i, hw, hw + 0.18f, 0.45f, 0.45f, a, b, c, d);
-                wall(curb, tr, i, -hw - 0.18f, a, b, c, d);
-                wall(curb, tr, i, hw + 0.18f, a, b, c, d);
-                wall(curb, tr, i, -hw, a, b, c, d);
-                wall(curb, tr, i, hw, a, b, c, d);
-                // underside so the track has thickness from below
-                quadStrip(curb, tr, i, -hw - 0.18f, hw + 0.18f, -0.12f, -0.12f, a, b, c, d);
+            for (int i = i0; i < i1; i++) if (tr.solid[i] && tr.solid[i + 1] && !tr.water[i] && ((i / 8) % 2 == 0)) quadStrip(bed, tr, i, -tr.hw[i], tr.hw[i], 0, 0, a, b, c, d);
+            MeshPartBuilder bed2 = mb.part("bed2" + sg.s0, GL20.GL_TRIANGLES, ATTR, twoSided(stripe));
+            bed2.setVertexTransform(null);
+            for (int i = i0; i < i1; i++) if (tr.solid[i] && tr.solid[i + 1] && !tr.water[i] && ((i / 8) % 2 == 1)) quadStrip(bed2, tr, i, -tr.hw[i], tr.hw[i], 0, 0, a, b, c, d);
+        }
+        MeshPartBuilder water = mb.part("water", GL20.GL_TRIANGLES, ATTR, glossy(Color.valueOf("5FB4F0")));
+        water.setVertexTransform(null);
+        for (int i = 0; i < tr.n - 1; i++) if (tr.water[i]) quadStrip(water, tr, i, -tr.hw[i], tr.hw[i], 0.02f, 0.02f, a, b, c, d);
+        MeshPartBuilder curb = mb.part("curb", GL20.GL_TRIANGLES, ATTR, twoSided(NAVY));
+        curb.setVertexTransform(null);
+        int verts = 0;
+        for (int i = 0; i < tr.n - 1; i++) {
+            if (!tr.solid[i] || !tr.solid[i + 1]) continue;
+            if (tr.curb[i]) {
+                float w = tr.hw[i];
+                quadStrip(curb, tr, i, -w - 0.25f, -w, 0.55f, 0.55f, a, b, c, d);
+                quadStrip(curb, tr, i, w, w + 0.25f, 0.55f, 0.55f, a, b, c, d);
+                wall(curb, tr, i, -w - 0.25f, a, b, c, d);
+                wall(curb, tr, i, w + 0.25f, a, b, c, d);
+                wall(curb, tr, i, -w, a, b, c, d);
+                wall(curb, tr, i, w, a, b, c, d);
+                verts += 24;
             }
+            quadStrip(curb, tr, i, -tr.hw[i] - (tr.curb[i] ? 0.25f : 0), tr.hw[i] + (tr.curb[i] ? 0.25f : 0), -0.15f, -0.15f, a, b, c, d);
+            verts += 4;
+            if (verts > 30000) { curb = mb.part("curb" + i, GL20.GL_TRIANGLES, ATTR, twoSided(NAVY)); curb.setVertexTransform(null); verts = 0; }
         }
         MeshPartBuilder lines = mb.part("lines", GL20.GL_TRIANGLES, ATTR, twoSided(WHITE));
         lines.setVertexTransform(null);
         for (int i = 0; i < tr.n - 1; i++) {
-            if (!tr.solid[i] || !tr.solid[i + 1] || (i / 3) % 2 != 0) continue;
-            quadStrip(lines, tr, i, -Track.LANE_W / 2 - 0.05f, -Track.LANE_W / 2 + 0.05f, 0.03f, 0.03f, a, b, c, d);
-            quadStrip(lines, tr, i, Track.LANE_W / 2 - 0.05f, Track.LANE_W / 2 + 0.05f, 0.03f, 0.03f, a, b, c, d);
+            if (!tr.solid[i] || !tr.solid[i + 1] || tr.water[i] || (i / 4) % 2 != 0) continue;
+            quadStrip(lines, tr, i, -0.06f, 0.06f, 0.03f, 0.03f, a, b, c, d);
         }
         MeshPartBuilder ties = mb.part("ties", GL20.GL_TRIANGLES, ATTR, mat(NAVY));
         int count = 0;
-        for (int i = 0; i < tr.n; i += 6) {
+        for (int i = 0; i < tr.n; i += tr.liftAt[i] ? 2 : 8) {
             if (!tr.solid[i]) continue;
             frame(tr, i, P, T, U, R);
-            ties.setVertexTransform(basis(m, T, U, R, P).translate(0, -0.3f, 0));
-            ties.box(0.3f, 0.25f, hw * 2 + 0.8f);
-            if (++count > 800) { ties = mb.part("ties" + i, GL20.GL_TRIANGLES, ATTR, mat(NAVY)); count = 0; }
+            ties.setVertexTransform(basis(m, T, U, R, P).translate(0, -0.35f, 0));
+            ties.box(0.35f, 0.2f, tr.hw[i] * 2 + 0.9f);
+            if (++count > 700) { ties = mb.part("ties" + i, GL20.GL_TRIANGLES, ATTR, mat(NAVY)); count = 0; }
         }
         MeshPartBuilder sup = mb.part("supports", GL20.GL_TRIANGLES, ATTR, mat(NAVY));
-        for (int i = 0; i < tr.n; i += 28) {
-            if (tr.uy[i] < 0.6f || tr.py[i] < BOARD_TOP + 1.5f) continue;
-            float h = tr.py[i] - BOARD_TOP;
-            sup.setVertexTransform(m.setToTranslation(tr.px[i], BOARD_TOP + h / 2 - 0.3f, tr.pz[i]));
-            sup.box(0.35f, h - 0.6f, 0.35f);
-            sup.setVertexTransform(m.setToTranslation(tr.px[i], BOARD_TOP + 0.1f, tr.pz[i]));
-            sup.cylinder(1.4f, 0.2f, 1.4f, 10);
+        for (int i = 0; i < tr.n; i += 16) {
+            if (tr.uy[i] < 0.6f) continue;
+            float ground = Math.abs(tr.px[i]) < 55 && Math.abs(tr.pz[i]) < 45 ? 0 : Track.FLOOR_Y - 0.6f;
+            float h = tr.py[i] - ground;
+            if (h < 1.8f) continue;
+            for (int side = -1; side <= 1; side += 2) {
+                float sx = tr.px[i] + tr.rx[i] * side * (tr.hw[i] - 0.6f), sz = tr.pz[i] + tr.rz[i] * side * (tr.hw[i] - 0.6f);
+                sup.setVertexTransform(m.setToTranslation(sx, ground + h / 2 - 0.3f, sz));
+                sup.box(0.35f, h - 0.6f, 0.35f);
+            }
         }
         // launch tower under the start
         float h = tr.py[0] - BOARD_TOP;
         MeshPartBuilder tw = mb.part("tower", GL20.GL_TRIANGLES, ATTR, mat(SKY));
-        tw.setVertexTransform(m.setToTranslation(tr.px[0] - 0.5f, BOARD_TOP + h / 2 - 0.4f, tr.pz[0]));
-        tw.box(5, h - 0.8f, 5);
+        tw.setVertexTransform(m.setToTranslation(tr.px[0], BOARD_TOP + h / 2 - 0.4f, tr.pz[0]));
+        tw.box(6, h - 0.8f, 6);
         MeshPartBuilder tw2 = mb.part("towerTrim", GL20.GL_TRIANGLES, ATTR, mat(NAVY));
-        for (float y = 4; y < h - 1; y += 5) { tw2.setVertexTransform(m.setToTranslation(tr.px[0] - 0.5f, BOARD_TOP + y, tr.pz[0])); tw2.box(5.3f, 0.4f, 5.3f); }
+        for (float y = 4; y < h - 1; y += 5) { tw2.setVertexTransform(m.setToTranslation(tr.px[0], BOARD_TOP + y, tr.pz[0])); tw2.box(6.3f, 0.4f, 6.3f); }
         tw2.setVertexTransform(null);
         track = own(mb.end());
     }
@@ -567,8 +686,8 @@ public final class Art implements Disposable {
         float nx = tr.rx[i], ny = tr.ry[i], nz = tr.rz[i];
         a.setPos(tr.px[i] + tr.rx[i] * l, tr.py[i] + tr.ry[i] * l, tr.pz[i] + tr.rz[i] * l).setNor(nx, ny, nz);
         b.setPos(tr.px[j] + tr.rx[j] * l, tr.py[j] + tr.ry[j] * l, tr.pz[j] + tr.rz[j] * l).setNor(nx, ny, nz);
-        c.setPos(tr.px[j] + tr.rx[j] * l + tr.ux[j] * 0.45f, tr.py[j] + tr.ry[j] * l + tr.uy[j] * 0.45f, tr.pz[j] + tr.rz[j] * l + tr.uz[j] * 0.45f).setNor(nx, ny, nz);
-        d.setPos(tr.px[i] + tr.rx[i] * l + tr.ux[i] * 0.45f, tr.py[i] + tr.ry[i] * l + tr.uy[i] * 0.45f, tr.pz[i] + tr.rz[i] * l + tr.uz[i] * 0.45f).setNor(nx, ny, nz);
+        c.setPos(tr.px[j] + tr.rx[j] * l + tr.ux[j] * 0.55f, tr.py[j] + tr.ry[j] * l + tr.uy[j] * 0.55f, tr.pz[j] + tr.rz[j] * l + tr.uz[j] * 0.55f).setNor(nx, ny, nz);
+        d.setPos(tr.px[i] + tr.rx[i] * l + tr.ux[i] * 0.55f, tr.py[i] + tr.ry[i] * l + tr.uy[i] * 0.55f, tr.pz[i] + tr.rz[i] * l + tr.uz[i] * 0.55f).setNor(nx, ny, nz);
         p.rect(a, b, c, d);
     }
 

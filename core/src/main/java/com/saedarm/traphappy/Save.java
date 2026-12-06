@@ -13,7 +13,7 @@ public final class Save {
     }
 
     private final Preferences p;
-    public float master = 0.8f, music = 0.6f, sfx = 0.9f, ui = 0.7f, shake = 1f;
+    public float master = 0.8f, music = 0.6f, sfx = 0.9f, ui = 0.7f, shake = 1f, mouseSens = 0.5f;
     public boolean fullscreen, screams = true, reduceMotion, vsync = true, flashes = true, duckToggle, startChase, muteUnfocused;
     public int replays; // 0 all splats, 1 only mine, 2 off
     public int botWatch = 1; // 0 watch, 1 fast, 2 skip
@@ -26,7 +26,7 @@ public final class Save {
         try { pr = Gdx.app.getPreferences("trap-happy"); } catch (Exception ignored) { }
         p = pr;
         if (p == null) return;
-        master = p.getFloat("master", master); shake = p.getFloat("shake", shake); music = p.getFloat("music", music); sfx = p.getFloat("sfx", sfx); ui = p.getFloat("ui", ui);
+        master = p.getFloat("master", master); mouseSens = p.getFloat("mouseSens", mouseSens); shake = p.getFloat("shake", shake); music = p.getFloat("music", music); sfx = p.getFloat("sfx", sfx); ui = p.getFloat("ui", ui);
         fullscreen = p.getBoolean("fullscreen", false); screams = p.getBoolean("screams", true); reduceMotion = p.getBoolean("reduceMotion", false);
         botWatch = p.getInteger("botWatch", 1); replays = p.getInteger("replays", 0);
         vsync = p.getBoolean("vsync", true); flashes = p.getBoolean("flashes", true); duckToggle = p.getBoolean("duckToggle", false); startChase = p.getBoolean("startChase", false); muteUnfocused = p.getBoolean("muteUnfocused", false); bots = p.getInteger("bots", 3);
@@ -38,14 +38,14 @@ public final class Save {
 
     /** Back to factory settings (keeps the mouse and stats). */
     public void resetSettings() {
-        master = 0.8f; music = 0.6f; sfx = 0.9f; ui = 0.7f; shake = 1f;
+        master = 0.8f; music = 0.6f; sfx = 0.9f; ui = 0.7f; shake = 1f; mouseSens = 0.5f;
         fullscreen = false; screams = true; reduceMotion = false; vsync = true; flashes = true; duckToggle = false; startChase = false; muteUnfocused = false;
         botWatch = 1; bots = 3; replays = 0;
     }
 
     public void flush() {
         if (p == null) return;
-        p.putFloat("master", master); p.putFloat("shake", shake); p.putFloat("music", music); p.putFloat("sfx", sfx); p.putFloat("ui", ui);
+        p.putFloat("master", master); p.putFloat("mouseSens", mouseSens); p.putFloat("shake", shake); p.putFloat("music", music); p.putFloat("sfx", sfx); p.putFloat("ui", ui);
         p.putBoolean("fullscreen", fullscreen); p.putBoolean("screams", screams); p.putBoolean("reduceMotion", reduceMotion);
         p.putInteger("botWatch", botWatch); p.putInteger("replays", replays);
         p.putBoolean("vsync", vsync); p.putBoolean("flashes", flashes); p.putBoolean("duckToggle", duckToggle); p.putBoolean("startChase", startChase); p.putBoolean("muteUnfocused", muteUnfocused); p.putInteger("bots", bots);

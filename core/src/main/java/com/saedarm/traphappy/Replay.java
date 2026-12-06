@@ -10,8 +10,8 @@ public final class Replay {
     public static final int CAP = 60 * 10;
 
     public static final class Frame {
-        public float clock, time, s, laneX, h, v, ragAngle, ragSquash, kickAnim;
-        public boolean ducking, splat, ragLanded;
+        public float clock, time, s, x, th, spin, rt, h, v, ragAngle, ragSquash, kickAnim;
+        public boolean ducking, grab, splat, ragLanded;
         public final Vector3 ragPos = new Vector3(), ragAxis = new Vector3();
     }
 

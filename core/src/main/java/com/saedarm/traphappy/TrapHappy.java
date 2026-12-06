@@ -93,6 +93,10 @@ public class TrapHappy extends ApplicationAdapter {
     final Matrix4 m4 = new Matrix4(), m5 = new Matrix4(), base = new Matrix4();
     float camLookSmooth = 4f;
     static final Vector3 PED = new Vector3(-44, 0, 34);
+    final Vector3 dir = new Vector3(), side = new Vector3();
+    float lean;
+    int lastItem = -1;
+    final com.badlogic.gdx.utils.IntFloatMap snapT = new com.badlogic.gdx.utils.IntFloatMap();
     // ragdoll after a splat
     final Vector3 ragPos = new Vector3(), ragVel = new Vector3(), ragAxis = new Vector3(1, 0, 0);
     float ragAngle, ragSpin, ragSquash = 1;
@@ -116,6 +120,14 @@ public class TrapHappy extends ApplicationAdapter {
     int lastMusic = -2;
 
     static final class Banner { String text, sub; Color color; float t, life; int size; }
+    static final class Popup { String text; Color color; float t, life, x; boolean big; }
+    final Array<Popup> popups = new Array<>();
+
+    void popup(String text, Color c, boolean big) {
+        Popup p = new Popup(); p.text = text; p.color = c; p.life = big ? 1.4f : 0.8f; p.big = big; p.x = MathUtils.random(-60, 60);
+        popups.add(p);
+        if (popups.size > 6) popups.removeIndex(0);
+    }
     static final class Particle { final Vector3 p = new Vector3(), v = new Vector3(); float life, max, size; int col; boolean grav, alive; }
 
     public TrapHappy(String[] args) {
@@ -377,14 +389,14 @@ public class TrapHappy extends ApplicationAdapter {
 
     void fillFrame(Replay.Frame f) {
         Game.Ride r = game.ride;
-        f.time = time; f.s = r.s; f.laneX = r.laneX; f.h = r.h; f.v = r.v; f.ducking = r.ducking;
+        f.time = time; f.s = r.s; f.x = r.x; f.th = r.th; f.spin = r.spin; f.h = r.h; f.v = r.v; f.ducking = r.crouch; f.grab = r.grabbing; f.rt = r.t;
         f.splat = game.phase == Game.RIDE_OVER && r.splat;
         f.ragPos.set(ragPos); f.ragAxis.set(ragAxis); f.ragAngle = ragAngle; f.ragSquash = ragSquash; f.ragLanded = ragLanded; f.kickAnim = kickAnim;
     }
 
     void applyFrame(Replay.Frame f) {
         Game.Ride r = game.ride;
-        r.s = f.s; r.laneX = f.laneX; r.h = f.h; r.v = f.v; r.ducking = f.ducking; r.splat = f.splat;
+        r.s = f.s; r.x = f.x; r.th = f.th; r.spin = f.spin; r.h = f.h; r.v = f.v; r.crouch = f.ducking; r.grabbing = f.grab; r.t = f.rt; r.splat = f.splat;
         game.phase = f.splat ? Game.RIDE_OVER : Game.RIDING;
         ragPos.set(f.ragPos); ragAxis.set(f.ragAxis); ragAngle = f.ragAngle; ragSquash = f.ragSquash; ragLanded = f.ragLanded; kickAnim = f.kickAnim;
     }
@@ -448,98 +460,81 @@ public class TrapHappy extends ApplicationAdapter {
 
     // ================================================================ input
 
-    boolean padA, padB, padX, padY, padStart, padLB, padRB;
-    int padDir = -1; float padRepeat;
     final com.badlogic.gdx.math.Vector2 mouse = new com.badlogic.gdx.math.Vector2(), lastMouse = new com.badlogic.gdx.math.Vector2();
+    boolean spaceWasDown, captured;
 
     static boolean jp(int key) { return Gdx.input.isKeyJustPressed(key); }
+    static boolean down(int key) { return Gdx.input.isKeyPressed(key); }
 
+    /** Mouse + keyboard only. Menus go through Ui; rides read the keys and the captured mouse directly. */
     void handleInput(float dt) {
         boolean typing = ui.typing;
+        boolean riding = screen == Screen.GAME && game != null && !replay.playing && game.turn == 0 && !game.players.get(0).bot
+                && (game.phase == Game.RIDING || game.phase == Game.LAUNCHING);
+        // lock the cursor to the window while you surf; free it everywhere else
+        if (riding != captured) { captured = riding; try { Gdx.input.setCursorCatched(riding); } catch (Exception ignored) { } }
+        float mdx = captured ? Gdx.input.getDeltaX() : 0;
+
         boolean kUp = jp(Keys.UP) || (!typing && jp(Keys.W)), kDown = jp(Keys.DOWN) || (!typing && jp(Keys.S));
         boolean kLeft = jp(Keys.LEFT) || (!typing && jp(Keys.A)), kRight = jp(Keys.RIGHT) || (!typing && jp(Keys.D));
         boolean kConfirm = jp(Keys.ENTER) || (!typing && jp(Keys.SPACE)), kBack = jp(Keys.ESCAPE);
-        boolean anyKey = kUp || kDown || kLeft || kRight || kConfirm || kBack;
-        // gamepad
-        boolean pA = false, pB = false, pX = false, pY = false, pS = false, pLB = false, pRB = false, pDuck = false;
-        int dir = -1; float rx = 0;
-        try {
-            com.badlogic.gdx.controllers.Controller c = com.badlogic.gdx.controllers.Controllers.getCurrent();
-            if (c != null) {
-                com.badlogic.gdx.controllers.ControllerMapping mp = c.getMapping();
-                float ax = c.getAxis(mp.axisLeftX), ay = c.getAxis(mp.axisLeftY);
-                rx = c.getAxis(mp.axisRightX);
-                pA = c.getButton(mp.buttonA); pB = c.getButton(mp.buttonB); pX = c.getButton(mp.buttonX); pY = c.getButton(mp.buttonY);
-                pS = c.getButton(mp.buttonStart); pLB = c.getButton(mp.buttonL1); pRB = c.getButton(mp.buttonR1);
-                if (c.getButton(mp.buttonDpadUp) || ay < -0.6f) dir = 0;
-                else if (c.getButton(mp.buttonDpadDown) || ay > 0.6f) dir = 1;
-                else if (c.getButton(mp.buttonDpadLeft) || ax < -0.6f) dir = 2;
-                else if (c.getButton(mp.buttonDpadRight) || ax > 0.6f) dir = 3;
-                pDuck = dir == 1 || pRB;
-            }
-        } catch (Throwable ignored) { }
-        boolean eA = pA && !padA, eB = pB && !padB, eX = pX && !padX, eY = pY && !padY, eS = pS && !padStart, eLB = pLB && !padLB, eRB = pRB && !padRB;
-        padA = pA; padB = pB; padX = pX; padY = pY; padStart = pS; padLB = pLB; padRB = pRB;
-        boolean dirEdge = false;
-        if (dir != padDir) { padDir = dir; padRepeat = 0.35f; dirEdge = dir >= 0; }
-        else if (dir >= 0) { padRepeat -= dt; if (padRepeat <= 0) { padRepeat = 0.09f; dirEdge = true; } }
-        boolean anyPad = eA || eB || eX || eY || eS || eLB || eRB || dirEdge || Math.abs(rx) > 0.5f;
-        // mouse in UI space
         mouse.set(Gdx.input.getX(), Gdx.input.getY());
         uiView.unproject(mouse);
-        boolean moved = mouse.dst2(lastMouse) > 1;
+        boolean moved = !captured && mouse.dst2(lastMouse) > 1;
         lastMouse.set(mouse);
         boolean click = Gdx.input.isButtonJustPressed(com.badlogic.gdx.Input.Buttons.LEFT);
-        if (anyPad) ui.padActive = true;
-        if (anyKey || moved || click) ui.padActive = false;
-        ui.mx = mouse.x; ui.my = mouse.y; ui.mouseMoved = moved; ui.click = click;
-        ui.up = kUp || dirEdge && dir == 0; ui.down = kDown || dirEdge && dir == 1;
-        ui.left = kLeft || dirEdge && dir == 2; ui.right = kRight || dirEdge && dir == 3;
-        ui.confirm = kConfirm || eA; ui.back = kBack || eB;
-        ui.tabPrev = (!typing && jp(Keys.Q)) || eLB; ui.tabNext = (!typing && jp(Keys.E)) || eRB;
-        ui.alt = (!typing && (jp(Keys.Y) || jp(Keys.P))) || eY; ui.alt2 = eX;
+        ui.padActive = false;
+        ui.mx = mouse.x; ui.my = mouse.y; ui.mouseMoved = moved; ui.click = click && !captured;
+        ui.up = kUp; ui.down = kDown; ui.left = kLeft; ui.right = kRight;
+        ui.confirm = kConfirm; ui.back = kBack;
+        ui.tabPrev = !typing && jp(Keys.Q); ui.tabNext = !typing && jp(Keys.E);
+        ui.alt = !typing && (jp(Keys.Y) || jp(Keys.P)); ui.alt2 = false;
         ui.backspace = jp(Keys.BACKSPACE);
 
         if (screen == Screen.CUSTOMIZE) {
             if (Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT) && mouse.x > uiView.getWorldWidth() * 0.5f) previewSpin += Gdx.input.getDeltaX() * 0.6f;
-            else if (Math.abs(rx) > 0.2f) previewSpin += rx * 220 * dt;
             else previewSpin = MathUtils.lerpAngleDeg(previewSpin, MathUtils.sin(time * 0.6f) * 35, dt * 2);
         }
         if (screen != Screen.GAME || game == null) return;
         Game g = game;
+        Input in = g.inputs[0];
+        boolean human = g.turn == 0 && !g.players.get(0).bot;
+        lean = MathUtils.lerp(lean, g.phase == Game.RIDING ? g.inputs[g.turn].steer : 0, Math.min(1, dt * 8));
         if (replay.playing) {
             if (!replay.frozen && (ui.confirm || ui.back)) { replay.skipToEnd(); ui.confirm = false; ui.back = false; }
             else if (replay.frozen && ui.back) { endReplay(); ui.back = false; }
             return;
         }
-        if (kBack || eS) {
+        if (kBack) {
             if (g.phase != Game.GAME_OVER) { screen = Screen.PAUSE; ui.forceFocus("resume"); sfx.play("ui_select"); ui.back = false; }
             return;
         }
         if (jp(Keys.F)) { save.botWatch = (save.botWatch + 1) % 3; g.skipBotRides = save.botWatch == 2; save.flush(); sfx.play("ui_move"); banner(new String[]{"WATCH BOT RIDES", "FAST-FORWARD BOTS", "SKIP BOT RIDES"}[save.botWatch], null, Theme.SECONDARY, 1.2f, 2); }
-        if (g.phase == Game.RIDING && (jp(Keys.C) || eY)) { fpView = !fpView; sfx.play("ui_move"); }
-        if (g.phase == Game.GAME_OVER) return;
-        Input in = g.inputs[0];
-        if (g.players.get(0).bot || g.turn != 0) return;
+        if (g.phase == Game.RIDING && jp(Keys.C)) { fpView = !fpView; sfx.play("ui_move"); }
+        if (g.phase == Game.GAME_OVER || !human) return;
         if (g.phase == Game.RIDING) {
-            if (jp(Keys.A) || jp(Keys.LEFT) || dirEdge && dir == 2 && padRepeat > 0.3f) in.presses |= Input.LEFT;
-            if (jp(Keys.D) || jp(Keys.RIGHT) || dirEdge && dir == 3 && padRepeat > 0.3f) in.presses |= Input.RIGHT;
-            if (jp(Keys.SPACE) || jp(Keys.W) || jp(Keys.UP) || eA || dirEdge && dir == 0 && padRepeat > 0.3f) in.presses |= Input.JUMP;
-            boolean duckKey = Gdx.input.isKeyPressed(Keys.S) || Gdx.input.isKeyPressed(Keys.DOWN) || Gdx.input.isKeyPressed(Keys.CONTROL_LEFT) || Gdx.input.isKeyPressed(Keys.SHIFT_LEFT) || pDuck;
-            if (save.duckToggle) {
-                if (jp(Keys.S) || jp(Keys.DOWN) || jp(Keys.CONTROL_LEFT) || jp(Keys.SHIFT_LEFT) || eRB) duckOn = !duckOn;
-                in.duck = duckOn;
-            } else in.duck = duckKey;
+            float keys = (down(Keys.D) || down(Keys.RIGHT) ? 1 : 0) - (down(Keys.A) || down(Keys.LEFT) ? 1 : 0);
+            float mouseSteer = mdx * 0.06f * (0.4f + save.mouseSens * 1.6f);
+            in.steer = MathUtils.clamp(keys + mouseSteer, -1, 1);
+            in.pump = down(Keys.W) || down(Keys.UP);
+            boolean duckKey = down(Keys.S) || down(Keys.DOWN) || down(Keys.SHIFT_LEFT) || down(Keys.CONTROL_LEFT);
+            if (save.duckToggle) { if (jp(Keys.S) || jp(Keys.DOWN) || jp(Keys.SHIFT_LEFT) || jp(Keys.CONTROL_LEFT)) duckOn = !duckOn; in.duck = duckOn; }
+            else in.duck = duckKey;
+            boolean space = down(Keys.SPACE);
+            in.jumpHeld = space;
+            if (spaceWasDown && !space) in.presses |= Input.JUMP; // jump on release (hold to charge)
+            spaceWasDown = space;
+            in.grab = Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT) || down(Keys.E);
         } else if (g.phase == Game.LAUNCHING) {
-            in.duck = false;
-            if (kConfirm || eA) in.presses |= Input.CONFIRM;
+            in.clear();
+            spaceWasDown = down(Keys.SPACE);
+            if (kConfirm || click) in.presses |= Input.CONFIRM;
         } else {
-            in.duck = false;
-            boolean decline = jp(Keys.X) || jp(Keys.N) || eX || (!typing && jp(Keys.BACKSPACE)) || eB;
+            in.steer = 0; in.duck = false; in.pump = false; in.jumpHeld = false; in.grab = false;
+            boolean decline = jp(Keys.X) || jp(Keys.N) || (!typing && jp(Keys.BACKSPACE));
             if (decline && (g.phase == Game.DECIDE || g.phase == Game.SHOPPING)) in.presses |= Input.DECLINE;
         }
     }
-
 
     // ================================================================ events
     void handleEvents() {
@@ -604,6 +599,8 @@ public class TrapHappy extends ApplicationAdapter {
                 case Game.E_PIECE:
                     pieceName = Track.NAMES[e.a];
                     pieceT = 0;
+                    if (e.x >= 0) popup((g.players.get((int) e.x).name + "'s " + pieceName).toUpperCase(), Art.PLAYER[(int) e.x % 4], true);
+                    else popup(pieceName.toUpperCase(), Theme.TEXT, true);
                     break;
                 case Game.E_WARN:
                     warnKind = e.a; warnLanes = e.b; warnT = 1.1f;
@@ -649,15 +646,37 @@ public class TrapHappy extends ApplicationAdapter {
                     for (int c = 0; c < 6; c++) burst(tmp.set(P).mulAdd(U, 3f), 25, 9, c, 0.3f, true);
                     break;
                 case Game.E_RESULT:
-                    if (e.b == 0 && e.x >= 0) banner("PARACHUTE SAVE", "Floated down. Kept your cheese and your space.", Theme.ACCENT, 2.2f, 0);
-                    else if (e.b > 0) { banner("+" + e.b + " CHEESE", "Survived " + g.pieceCount + "-piece contraption", Art.GREEN, 2f, 0); if (!p.bot) save.ridesSurvived++; }
-                    else { sfx.play("lose"); banner("SPLAT!", Game.SPLAT_WORD[(int) e.x] + ". Back to the Mouse Hole, " + e.b + " cheese", Art.RED, 2.2f, 0); }
+                    if (e.x >= 0 && lastItem == Game.PARACHUTE) banner("PARACHUTE SAVE", "Floated down with +" + e.b + " cheese. Kept your space.", Theme.ACCENT, 2.2f, 0);
+                    else if (e.x < 0) { banner("+" + e.b + " CHEESE", g.ride.points + " points  ·  " + g.ride.tricks + " tricks  ·  finish bonus " + Game.FINISH_BONUS, Theme.SUCCESS, 2.2f, 0); if (!p.bot) save.ridesSurvived++; }
+                    else { sfx.play("lose"); banner("WIPEOUT!", Game.SPLAT_WORD[(int) e.x] + ". Back to the Mouse Hole, " + (e.b >= 0 ? "+" : "") + e.b + " cheese", Art.RED, 2.2f, 0); }
+                    lastItem = -1;
                     break;
                 case Game.E_CAGE:
                     cageT = 0; cageSounded = false;
                     banner("CAGED!", g.players.get(e.a).name + " loses " + e.b + " cheese to " + g.players.get((int) e.x).name, Art.ORANGE, 2.2f, 0);
                     break;
                 case Game.E_SLIDE: sfx.play("slide"); break;
+                case Game.E_CRUMB:
+                    sfx.play("cheese", 0.35f, 1.3f + Math.min(0.6f, g.ride.combo * 0.02f), 0);
+                    break;
+                case Game.E_TRICK: {
+                    int turns = e.b2 / 1000, grab = e.b2 % 1000;
+                    String name = turns >= 3 ? "1080!" : turns == 2 ? "720!" : turns == 1 ? "360!" : grab > 3 ? "GRAB!" : "BIG AIR!";
+                    if (turns > 0 && grab > 3) name = (turns * 360) + " GRAB!";
+                    popup(name + "  +" + e.a, Theme.SECONDARY, true);
+                    sfx.play("finish", 0.5f, 1.2f, 0);
+                    break;
+                }
+                case Game.E_NEAR: popup("NEAR MISS +" + e.a, Theme.SUCCESS, false); sfx.play("whoosh", 0.4f, 1.5f, 0); break;
+                case Game.E_RAMP: sfx.play("jump", 0.8f, 0.8f, 0); shake = Math.max(shake, 0.3f); break;
+                case Game.E_GRIND: if (e.a == 0 && e.b == 0) { popup("GRIND!", Theme.SECONDARY, false); sfx.play("gear", 0.6f, 1.4f, 0); } else sfx.play("lane", 0.25f, 1.4f, 0); break;
+                case Game.E_BONK: sfx.play("land", 0.6f, 1.3f, 0); shake = Math.max(shake, 0.4f); break;
+                case Game.E_SKETCHY: popup("SKETCHY LANDING", Theme.DANGER, true); break;
+                case Game.E_SNAP: snapT.put(e.a, time); sfx.play("cage", 0.5f, 1.8f, 0); break;
+                case Game.E_PAY:
+                    sfx.play("buy");
+                    banner(g.players.get(e.a).name.toUpperCase() + " +" + e.b, g.players.get((int) e.x).name + " paid " + e.b + " cheese in tolls for crashing on " + g.players.get(e.a).name + "'s pieces", Art.PLAYER[e.a % 4], 2f, 1);
+                    break;
                 case Game.E_CARD: sfx.play("card"); break;
                 case Game.E_SHOP: if (e.b == 0) sfx.play("ui_select"); break;
                 case Game.E_BUY:
@@ -673,6 +692,7 @@ public class TrapHappy extends ApplicationAdapter {
                     mousePos(g, e.b, tmp); burst(tmp.add(0, 1.5f, 0), 14, 7, 1, 0.3f, true);
                     break;
                 case Game.E_ITEM: {
+                    lastItem = e.a;
                     String[] w = {"CRASH HELMET ON", "AXLE GREASE!", "PARACHUTE!", "CHEESE MAGNET!"};
                     String[] sub = {"+1 whisker for this ride", "20% faster kick", null, "This ride pays double"};
                     sfx.play(e.a == Game.PARACHUTE ? "whoosh" : "boost", 0.7f, 1.2f, 0);
@@ -754,6 +774,7 @@ public class TrapHappy extends ApplicationAdapter {
         if (dieT < 50) dieT += dt;
         if (cageT >= 0) cageT += dt;
         for (int i = banners.size - 1; i >= 0; i--) { Banner b = banners.get(i); b.t += dt; if (b.t > b.life) banners.removeIndex(i); }
+        for (int i = popups.size - 1; i >= 0; i--) { Popup p = popups.get(i); p.t += dt; if (p.t > p.life) popups.removeIndex(i); }
         for (Particle q : parts) {
             if (!q.alive) continue;
             q.life -= dt;
@@ -793,10 +814,10 @@ public class TrapHappy extends ApplicationAdapter {
 
     /** Mouse position and frame on the track for the current ride (interpolated). */
     void ridePose(Game g, Vector3 pos, Vector3 t, Vector3 u, Vector3 r) {
-        poseAt(g.track, g.ride.s, g.ride.laneX, g.ride.h, pos, t, u, r);
+        poseAt(g.track, g.ride.s, g.ride.x, g.ride.h, pos, t, u, r);
     }
 
-    static void poseAt(Track tr, float s, float laneX, float h, Vector3 pos, Vector3 t, Vector3 u, Vector3 r) {
+    static void poseAt(Track tr, float s, float side, float h, Vector3 pos, Vector3 t, Vector3 u, Vector3 r) {
         float fi = MathUtils.clamp(s / Track.STEP, 0, tr.n - 1.001f);
         int i = (int) fi; float f = fi - i; int j = Math.min(tr.n - 1, i + 1);
         pos.set(MathUtils.lerp(tr.px[i], tr.px[j], f), MathUtils.lerp(tr.py[i], tr.py[j], f), MathUtils.lerp(tr.pz[i], tr.pz[j], f));
@@ -804,7 +825,7 @@ public class TrapHappy extends ApplicationAdapter {
         u.set(MathUtils.lerp(tr.ux[i], tr.ux[j], f), MathUtils.lerp(tr.uy[i], tr.uy[j], f), MathUtils.lerp(tr.uz[i], tr.uz[j], f)).nor();
         r.set(t).crs(u).nor();
         u.set(r).crs(t).nor();
-        pos.mulAdd(r, laneX * Track.LANE_W).mulAdd(u, h);
+        pos.mulAdd(r, side).mulAdd(u, h);
     }
 
     // ================================================================ camera
@@ -825,9 +846,9 @@ public class TrapHappy extends ApplicationAdapter {
             fov = 48;
             follow = 4;
         } else if (menuWorld()) {
-            float a = time * 0.08f;
-            wantPos.set(MathUtils.cos(a) * 62, 34 + MathUtils.sin(time * 0.13f) * 6, MathUtils.sin(a) * 62);
-            wantLook.set(0, 9, 0);
+            float a = time * 0.06f;
+            wantPos.set(MathUtils.cos(a) * 150, 55 + MathUtils.sin(time * 0.13f) * 8, MathUtils.sin(a) * 150);
+            wantLook.set(-40 * MathUtils.cos(a + 1.2f), -12, -40 * MathUtils.sin(a + 1.2f));
             wantUp.set(0, 1, 0);
         } else {
             Game.Player p = g.current();
@@ -864,23 +885,28 @@ public class TrapHappy extends ApplicationAdapter {
                         wantPos.set(P).mulAdd(T, 5.5f).mulAdd(U, 2.5f).mulAdd(R, 2f);
                         wantUp.set(0, 1, 0);
                         follow = 4;
-                    } else if (fpView && p.id == 0) {
-                        float duck = g.ride.ducking ? 0.42f : 0f;
-                        wantPos.set(P).mulAdd(U, 0.95f - duck);
-                        poseAt(g.track, g.ride.s + 5.5f, g.ride.laneX, g.ride.h * 0.5f, tmp, tmp2, wantUp, R);
-                        wantLook.set(tmp).mulAdd(wantUp, 0.7f - duck * 0.5f);
-                        wantUp.set(U);
-                        snap = true;
-                        fov = MathUtils.clamp(68 + (g.ride.v - 7) * 1.6f, 68, 104);
-                        // head bob
-                        float bob = save.reduceMotion ? 0 : MathUtils.sin(time * 18) * Math.min(1, g.ride.v / 20f) * 0.04f;
-                        wantPos.mulAdd(U, bob);
                     } else {
-                        wantPos.set(P).mulAdd(T, -6.5f).mulAdd(U, 2.8f);
-                        wantLook.set(P).mulAdd(T, 3.5f).mulAdd(U, 0.8f);
-                        wantUp.set(U).lerp(Vector3.Y, 0.3f).nor();
-                        follow = 9;
-                        fov = MathUtils.clamp(62 + (g.ride.v - 7), 62, 90);
+                        Game.Ride r = g.ride;
+                        float a = r.th + (save.reduceMotion || !fpView ? 0 : r.spin * MathUtils.degreesToRadians);
+                        dir.set(T).scl(MathUtils.cos(a)).mulAdd(R, MathUtils.sin(a));
+                        side.set(R).scl(MathUtils.cos(a)).mulAdd(T, -MathUtils.sin(a));
+                        if (fpView && p.id == 0) {
+                            float crouch = r.crouch ? 0.5f : r.charge * 0.25f;
+                            wantPos.set(P).mulAdd(U, 1.35f - crouch);
+                            float bob = save.reduceMotion ? 0 : MathUtils.sin(time * 16) * Math.min(1, r.v / 20f) * 0.05f * (r.airborne() ? 0 : 1);
+                            wantPos.mulAdd(U, bob);
+                            wantLook.set(wantPos).mulAdd(dir, 6).mulAdd(U, -1.1f);
+                            wantUp.set(U).mulAdd(side, save.reduceMotion ? 0 : -lean * 0.22f).nor();
+                            snap = true;
+                            fov = MathUtils.clamp(72 + (r.v - 8) * 1.5f, 72, 108);
+                        } else {
+                            dir.set(T).scl(MathUtils.cos(r.th * 0.5f)).mulAdd(R, MathUtils.sin(r.th * 0.5f));
+                            wantPos.set(P).mulAdd(dir, -7.5f).mulAdd(U, 3.4f);
+                            wantLook.set(P).mulAdd(dir, 4f).mulAdd(U, 0.8f);
+                            wantUp.set(U).lerp(Vector3.Y, 0.3f).nor();
+                            follow = 9;
+                            fov = MathUtils.clamp(64 + (r.v - 8), 64, 92);
+                        }
                     }
                     break;
                 }
@@ -904,9 +930,11 @@ public class TrapHappy extends ApplicationAdapter {
                     float cs = MathUtils.cos(a), sn = MathUtils.sin(a);
                     float ox = tmp2.x * cs - tmp2.z * sn, oz = tmp2.x * sn + tmp2.z * cs;
                     if (g.phase == Game.DECIDE) {
-                        // look past the mouse up at the contraption it is about to ride
-                        wantPos.set(tmp).add(ox * 10, 6, oz * 10);
-                        wantLook.set(tmp).scl(0.35f).add(0, 12, 0);
+                        // overview of the whole course spiralling round the kitchen
+                        float b = time * 0.07f + p.id;
+                        wantPos.set(MathUtils.cos(b) * 175, 80, MathUtils.sin(b) * 175);
+                        wantLook.set(0, -22, 0);
+                        follow = 1.5f;
                     } else {
                         wantPos.set(tmp).add(ox * 19, 25, oz * 19);
                         wantLook.set(tmp).add(-tmp2.x * 7, 0, -tmp2.z * 7);
@@ -939,7 +967,7 @@ public class TrapHappy extends ApplicationAdapter {
     void replayCamera(Game g) {
         Replay.Frame sp = replay.get(Math.max(0, replay.splatAt));
         if (!replay.afterSplat()) {
-            poseAt(g.track, Math.max(0, sp.s - 6), sp.laneX, 0, P, T, U, R);
+            poseAt(g.track, Math.max(0, sp.s - 6), sp.x, 0, P, T, U, R);
             tmp.set(R.x, 0, R.z);
             if (tmp.len2() < 0.01f) tmp.set(1, 0, 0);
             tmp.nor();
@@ -947,14 +975,17 @@ public class TrapHappy extends ApplicationAdapter {
             if (tmp2.len2() < 0.01f) tmp2.set(0, 0, 1);
             tmp2.nor();
             cam.position.set(P).mulAdd(tmp, 10f).mulAdd(tmp2, -3f).add(0, 4f, 0);
-            poseAt(g.track, showFrame.s, showFrame.laneX, showFrame.h, P, T, U, R);
+            poseAt(g.track, showFrame.s, showFrame.x, showFrame.h, P, T, U, R);
             camLook.set(P).mulAdd(U, 0.6f);
         } else {
-            Replay.Frame imp = replay.get(replay.impactAt >= 0 ? replay.impactAt : replay.size() - 1);
-            tmp.set(imp.ragPos.x, 0, imp.ragPos.z);
-            if (tmp.len2() < 1) tmp.set(1, 0, 0);
+            poseAt(g.track, sp.s, 0, 0, P, T, U, R);
+            tmp.set(R.x, 0, R.z);
+            if (tmp.len2() < 0.01f) tmp.set(1, 0, 0);
             tmp.nor();
-            cam.position.set(imp.ragPos).mulAdd(tmp, 9).add(0, 3.5f, 0).add(-tmp.z * 4, 0, tmp.x * 4);
+            tmp2.set(T.x, 0, T.z);
+            if (tmp2.len2() < 0.01f) tmp2.set(0, 0, 1);
+            tmp2.nor();
+            cam.position.set(ragPos).mulAdd(tmp, 7f).mulAdd(tmp2, -4f).add(0, 3f, 0);
             camLook.set(ragPos).add(0, 0.5f, 0);
         }
         camPos.set(cam.position);
@@ -1006,75 +1037,94 @@ public class TrapHappy extends ApplicationAdapter {
         float wind = g.phase == Game.LAUNCHING && !menuWorld() ? -35 - 55 * g.ride.meter : 0;
         if (kickAnim > 0 && !menuWorld()) wind = MathUtils.lerp(-90, 65, Interpolation.pow3Out.apply(Math.min(1, kickAnim / 0.18f)));
         Art.basis(m4, T, U, R, P).translate(-1.6f, 7.2f, 0);
-        inst(art.gantry, Art.basis(m5, T, U, R, P).translate(-1.6f, 0.4f, 0));
+        inst(art.gantry, Art.basis(m5, T, U, R, P).translate(-1.6f, 0.4f, 0).scale(1, 1, 1.7f));
         inst(art.boot, m4.rotate(Vector3.Z, wind));
 
-        // hazards along the track
-        for (Track.Obstacle o : tr.obs) {
-            poseAt(tr, o.s, 0, 0, P, T, U, R);
-            float tta = (o.s - rs) / rv;
-            switch (o.pieceType) {
-                case Track.BOOT: {
-                    inst(art.gantry, Art.basis(m4, T, U, R, P));
-                    float ang = rideLive && tta > -1 && tta < 3 ? 70 * MathUtils.sin(Math.max(-1.2f, tta) * 2.4f) : 55 * MathUtils.sin(time * 2.4f + o.s);
-                    inst(art.boot, Art.basis(m4, T, U, R, P).translate(0, 6.8f, 0).rotate(Vector3.Z, ang).translate(0, 0.25f, 0));
+        // course features
+        float ft = rideLive ? g.ride.t : time;
+        boolean[] taken = rideLive && g.ride.taken.length == tr.feats.size() ? g.ride.taken : null;
+        float cx = cam.position.x, cz = cam.position.z;
+        int lastSeg = -1;
+        for (int k = 0; k < tr.feats.size(); k++) {
+            Track.Feature f = tr.feats.get(k);
+            float fs = f.sAt(ft), fx = f.xAt(ft);
+            int si = tr.at(fs);
+            float dxw = tr.px[si] - cx, dzw = tr.pz[si] - cz;
+            boolean near = dxw * dxw + dzw * dzw < 140 * 140;
+            if (f.vis == Track.V_CRUMB) {
+                if (!near || taken != null && taken[k]) continue;
+                poseAt(tr, fs, fx, f.y + 0.35f + MathUtils.sin(time * 3 + k) * 0.08f, P, T, U, R);
+                inst(art.crumb, Art.basis(m4, T, U, R, P).rotate(Vector3.Y, time * 120 + k * 30));
+                continue;
+            }
+            if (!near && f.vis != Track.V_RAIL) continue;
+            poseAt(tr, fs, fx, 0, P, T, U, R);
+            switch (f.vis) {
+                case Track.V_RAMP: inst(art.ramp, Art.basis(m4, T, U, R, P).translate(0.7f, 0, 0).scale(1, 1, f.lx * 2)); break;
+                case Track.V_RAIL:
+                    poseAt(tr, f.s - f.ls, f.x, 0, tmp, T, U, R);
+                    poseAt(tr, f.s + f.ls, f.x, 0, tmp2, T, U, R);
+                    T.set(tmp2).sub(tmp).nor(); tmp2.add(tmp).scl(0.5f); R.set(T).crs(U).nor(); U.set(R).crs(T).nor();
+                    inst(art.rail, Art.basis(m4, T, U, R, tmp2).scale(f.ls * 2, 1, 1));
+                    for (int q = -1; q <= 1; q++) inst(art.particle[7], Art.basis(m5, T, U, R, tmp2).translate(q * f.ls * 0.9f, 0.25f, 0).scale(0.15f, 0.5f, 0.15f));
+                    break;
+                case Track.V_SPRING:
+                    if (tr.segs.get(f.seg).type == Track.LOOP) inst(art.spring, Art.basis(m4, T, U, R, P).scale(1, rideLive && Math.abs(g.ride.s - fs) < 1.5f ? 0.4f : 1, 1));
+                    else inst(art.pad, Art.basis(m4, T, U, R, P).scale(1.4f, 1, f.lx * 2));
+                    break;
+                case Track.V_CEREAL: inst(art.cerealO, Art.basis(m4, T, U, R, P).rotate(Vector3.Y, k * 47)); break;
+                case Track.V_PEPPER: inst(art.pepper, Art.basis(m4, T, U, R, P)); break;
+                case Track.V_MARBLE: {
+                    Model mm = k % 3 == 0 ? art.marbleR : k % 3 == 1 ? art.marbleG : art.marbleB;
+                    inst(mm, Art.basis(m4, T, U, R, P).translate(0, 0.45f, 0).rotate(Vector3.Z, fs * 130).scale(1.1f, 1.1f, 1.1f));
                     break;
                 }
-                case Track.GEARS: {
-                    for (int lane = -1; lane <= 1; lane++) {
-                        if (!o.inLane(lane)) continue;
-                        tmp.set(R).scl(-1);
-                        Art.basis(m4, tmp, U, T, P).translate(-lane * Track.LANE_W, 1.0f, 0).rotate(Vector3.Z, time * 400 * (lane == 0 ? 1 : -1));
-                        inst(art.gearM, m4);
-                    }
+                case Track.V_BALL: inst(art.ball, Art.basis(m4, T, U, R, P).translate(0, 1.2f, 0).rotate(Vector3.Z, fs * 50)); break;
+                case Track.V_GEAR: {
+                    tmp.set(R).scl(-1);
+                    inst(art.gearM, Art.basis(m4, tmp, U, T, P).translate(0, 1.1f, 0).rotate(Vector3.Z, ft * 380));
                     break;
                 }
-                case Track.STAIRS:
-                case Track.MARBLES: {
-                    for (int lane = -1; lane <= 1; lane++) {
-                        if (!o.inLane(lane)) continue;
-                        float ahead = rideLive ? Math.max(0, o.s - rs) * 0.55f : 1.5f + MathUtils.sin(time * 1.5f + lane) * 1.5f;
-                        if (rideLive && rs > o.s + 1) ahead = -(rs - o.s) * 0.4f;
-                        poseAt(tr, o.s + ahead, lane, 0.45f, P, T, U, R);
-                        float bounce = o.pieceType == Track.STAIRS ? Math.abs(MathUtils.sin(time * 7 + lane)) * 0.5f : 0;
-                        Model mm = lane == -1 ? art.marbleR : lane == 0 ? art.marbleG : art.marbleB;
-                        inst(mm, Art.basis(m4, T, U, R, P).translate(0, bounce, 0).rotate(Vector3.Z, (o.s + ahead) * 140));
-                    }
+                case Track.V_BOOT: {
+                    poseAt(tr, fs, 0, 0, P, T, U, R);
+                    float w = tr.hw[si];
+                    inst(art.gantry, Art.basis(m4, T, U, R, P).scale(1, 1, (w + 0.4f) / 2.4f));
+                    float ang = MathUtils.asinDeg(MathUtils.clamp(fx / 6.2f, -1, 1));
+                    // pendulum across the track: rotate around the track direction
+                    inst(art.boot, Art.basis(m4, T, U, R, P).translate(0, 6.8f, 0).rotate(Vector3.X, ang).translate(0, 0.25f, 0));
                     break;
                 }
-                case Track.BATHTUB: {
-                    if (o.kind == Track.BLOCK) {
-                        inst(art.tub, Art.basis(m4, T, U, R, P).translate(1.2f, -0.2f, 0));
-                        for (int lane = -1; lane <= 1; lane += 2) inst(art.particle[4], Art.basis(m5, T, U, R, P).translate(0, 0.55f, lane * Track.LANE_W).scale(0.7f, 1.1f, 1.0f));
-                    }
+                case Track.V_TRAP: {
+                    boolean snapped = snapT.containsKey(k) && time - snapT.get(k, 0) < 2.5f || taken != null && taken[k] && rideLive && g.ride.s > fs;
+                    inst(art.trapBase, Art.basis(m4, T, U, R, P).rotate(Vector3.Y, 90));
+                    float bar = snapped ? 0 : 170;
+                    inst(art.trapBar, Art.basis(m4, T, U, R, P).rotate(Vector3.Y, 90).translate(-0.62f, 0.12f, 0).rotate(Vector3.Z, bar));
                     break;
                 }
-                case Track.GAP:
-                case Track.DIVE: {
-                    if (o.kind == Track.HOLE) {
-                        for (int side = 0; side <= 1; side++) {
-                            poseAt(tr, o.s + (side == 0 ? -0.15f : o.len + 0.15f), 0, 0, P, T, U, R);
-                            for (int k = -2; k <= 2; k++) inst(art.particle[k % 2 == 0 ? 0 : 6], Art.basis(m4, T, U, R, P).translate(0, 0.05f, k * 0.72f).scale(0.3f, 0.12f, 0.7f));
-                        }
-                    } else {
-                        poseAt(tr, o.s, 0, 0, P, T, U, R);
-                        inst(art.duck, Art.basis(m4, T, U, R, P).translate(0, 0.4f + MathUtils.sin(time * 3) * 0.08f, 0).rotate(Vector3.Y, 180 + MathUtils.sin(time * 2) * 15));
-                    }
-                    break;
-                }
-                case Track.LOOP: {
-                    if (o.kind == Track.BOOST) {
-                        float squash = rideLive && Math.abs(rs - o.s) < 1.5f ? 0.4f : 1f;
-                        inst(art.spring, Art.basis(m4, T, U, R, P).scale(1, squash, 1));
+                case Track.V_DUCK: inst(art.duck, Art.basis(m4, T, U, R, P).translate(0, 0.35f + MathUtils.sin(time * 3 + k) * 0.08f, 0).rotate(Vector3.Y, 180 + MathUtils.sin(time * 2 + k) * 25).scale(1.3f, 1.3f, 1.3f)); break;
+                case Track.V_HOLE: {
+                    for (int side = 0; side <= 1; side++) {
+                        poseAt(tr, f.s + (side == 0 ? -f.ls - 0.2f : f.ls + 0.2f), 0, 0, P, T, U, R);
+                        int nq = (int) (tr.hw[si] / 1.2f);
+                        for (int q = -nq; q <= nq; q++) inst(art.particle[(q & 1) == 0 ? 0 : 6], Art.basis(m4, T, U, R, P).translate(0, 0.05f, q * 1.2f).scale(0.3f, 0.12f, 1.1f));
                     }
                     break;
                 }
                 default:
             }
+            // owner flag at the start of each built section
+            if (f.seg != lastSeg) {
+                lastSeg = f.seg;
+                Track.Seg sg = tr.segs.get(f.seg);
+                if (sg.owner >= 0) {
+                    poseAt(tr, sg.s0 + 2, tr.hw[tr.at(sg.s0 + 2)] + 0.6f, 0, P, T, U, R);
+                    inst(art.flag[sg.owner % 4], Art.basis(m4, T, U, R, P).rotate(Vector3.Y, MathUtils.sin(time * 2) * 10));
+                }
+            }
         }
         // finish arch at the end
         poseAt(tr, tr.length - 3, 0, 0, P, T, U, R);
-        inst(art.finish, Art.basis(m4, T, U, R, P));
+        inst(art.finish, Art.basis(m4, T, U, R, P).scale(1, 1, 2.2f));
         inst(art.wedge, Art.basis(m5, T, U, R, P).translate(6, 0.6f + MathUtils.sin(time * 2) * 0.2f, 0).rotate(Vector3.Y, time * 60).scale(0.8f, 0.8f, 0.8f));
 
         // dice
@@ -1118,10 +1168,16 @@ public class TrapHappy extends ApplicationAdapter {
                 drawMouse(base, looks[p.id], p.id, 1, ragLanded ? 0 : 1, 0);
             } else if (!riderInFirstPerson()) {
                 ridePose(g, P, T, U, R);
-                float sq = g.ride.ducking ? 0.62f : g.ride.h > 0.05f ? 1.15f : 1f;
-                Art.basis(base, T, U, R, P).scale(1.4f, 1.4f, 1.4f);
+                Game.Ride r = g.ride;
+                float sq = r.crouch ? 0.62f : r.h > 0.05f ? 1.1f : 0.85f + r.charge * -0.2f;
+                float heading = -(r.th * MathUtils.radiansToDegrees) - r.spin;
+                Art.basis(base, T, U, R, P);
                 if (g.phase == Game.RIDE_OVER) base.translate(0, Math.abs(MathUtils.sin(finishT * 7)) * 0.6f, 0);
-                drawMouse(base, looks[p.id], p.id, sq, g.phase == Game.RIDING ? 0.6f : 0, g.phase == Game.RIDING ? g.ride.v : 0);
+                base.rotate(Vector3.Y, heading).rotate(Vector3.X, -lean * 18);
+                inst(art.surfboard, m4.set(base).translate(0, 0.1f, 0).scale(1.2f, 1.2f, 1.2f));
+                if (r.grabbing) base.rotate(Vector3.Z, 12);
+                base.translate(-0.1f, 0.2f, 0).rotate(Vector3.Y, -25).scale(1.25f, 1.25f, 1.25f);
+                drawMouse(base, looks[p.id], p.id, sq, r.stun > 0 ? 1 : 0.25f, g.phase == Game.RIDING ? r.v : 0);
             }
         }
 
@@ -1225,20 +1281,24 @@ public class TrapHappy extends ApplicationAdapter {
         Game.Ride r = game.ride;
         Save.Look look = looks[game.turn];
         float sp = Math.min(1, r.v / 25f);
-        float bob = MathUtils.sin(time * 16) * 0.015f * sp;
-        float duck = r.ducking ? 1 : 0;
-        float flail = r.stun > 0 ? MathUtils.sin(time * 40) * 0.08f : 0;
-        float jump = r.h > 0.05f ? 0.12f : 0;
+        float bob = save.reduceMotion ? 0 : MathUtils.sin(time * 16) * 0.015f * sp;
+        float duck = r.crouch ? 1 : 0;
+        float flail = r.stun > 0 ? MathUtils.sin(time * 40) * 0.1f : 0;
+        float air = r.airborne() ? 1 : 0;
+        float pump = game.ride.pumping ? MathUtils.sin(time * 14) * 0.06f : 0;
         draw.clear();
         for (Art.Pool p : pools.values()) p.reset();
-        inst(art.furBody[look.fur], m4.setToTranslation(0, -0.78f + bob, -1.05f).scale(0.75f, 0.42f, 0.9f));
-        inst(art.spherePink, m4.setToTranslation(0, -0.5f + bob, -1.25f).scale(0.12f, 0.1f, 0.1f));
-        for (int s = -1; s <= 1; s += 2) {
-            for (int w = -1; w <= 1; w++) inst(art.whisker, m4.setToTranslation(s * 0.08f, -0.52f + w * 0.03f + bob, -1.22f).rotate(Vector3.Z, s * w * 8).rotate(Vector3.Y, s == 1 ? 10 : 170).translate(0.2f, 0, 0).scale(0.4f, 0.5f, 0.5f));
-            float px = s * (0.52f - duck * 0.18f) + flail * s;
-            float py = -0.55f + duck * 0.42f + jump + bob * 2 + (r.stun > 0 ? 0.15f : 0);
-            inst(art.spherePink, m4.setToTranslation(px, py, -0.95f).rotate(Vector3.Z, s * -20).scale(0.22f, 0.14f, 0.2f));
-            for (int f = -1; f <= 1; f++) inst(art.spherePink, m4.setToTranslation(px + f * 0.06f, py + 0.08f, -1.03f).scale(0.06f, 0.06f, 0.06f));
+        // the nose of the cheese board, leaning with the carve
+        inst(art.surfboard, m4.setToTranslation(0, -1.45f + duck * 0.25f + pump, -2.1f).rotate(Vector3.Z, -lean * 8).rotate(Vector3.Y, 90 - r.th * 20).scale(1.3f, 1.3f, 1.3f));
+        inst(art.furBody[look.fur], m4.setToTranslation(0, -0.82f + bob, -1.05f).scale(0.75f, 0.42f, 0.9f));
+        inst(art.spherePink, m4.setToTranslation(0, -0.52f + bob, -1.25f).scale(0.12f, 0.1f, 0.1f));
+        for (int s2 = -1; s2 <= 1; s2 += 2) {
+            for (int w = -1; w <= 1; w++) inst(art.whisker, m4.setToTranslation(s2 * 0.08f, -0.54f + w * 0.03f + bob, -1.22f).rotate(Vector3.Z, s2 * w * 8).rotate(Vector3.Y, s2 == 1 ? 10 : 170).translate(0.2f, 0, 0).scale(0.4f, 0.5f, 0.5f));
+            // paws: out for balance on the ground, up in the air, down to the board when grabbing
+            float px = s2 * (0.62f - duck * 0.12f + air * 0.12f) + flail * s2;
+            float py = -0.62f + duck * 0.12f + air * 0.28f + bob * 2 + (r.stun > 0 ? 0.15f : 0) - (r.grabbing ? 0.55f : 0) + lean * s2 * 0.12f;
+            inst(art.spherePink, m4.setToTranslation(px, py, -1.0f).rotate(Vector3.Z, s2 * -20).scale(0.22f, 0.14f, 0.2f));
+            for (int f = -1; f <= 1; f++) inst(art.spherePink, m4.setToTranslation(px + f * 0.06f, py + 0.08f, -1.08f).scale(0.06f, 0.06f, 0.06f));
         }
         batch.begin(vmCam);
         batch.render(draw, vmEnv);
